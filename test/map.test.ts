@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, it } from 'node:test';
 import { expected, indexFixture, runCliRaw, type IndexedFixture } from './harness.ts';
 
@@ -116,6 +117,19 @@ describe('modular_sample map', () => {
     assert.ok(existsSync(freshDb));
     const { head, commit, date, graph, ...rest } = dataOf(readFileSync(out, 'utf8'));
     assert.deepEqual(rest, expected('modular_sample', 'map.json'));
+  });
+
+  it('색인의 형식이 옛것이면 오류 대신 다시 색인하고 그린다', () => {
+    const oldDb = join(work, 'old.db');
+    const args = ['map', '--repo', fx.repo, '--db', oldDb, '--out', join(work, 'old.html')];
+    assert.equal(runCliRaw(args).status, 0);
+    // 옛 도구가 만든 색인 흉내: 형식 번호만 옛것으로 바꿔요.
+    const old = new DatabaseSync(oldDb);
+    old.exec("UPDATE meta SET value = '0' WHERE key = 'schema'");
+    old.close();
+    const r = runCliRaw(args);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).indexed, true);
   });
 
   it('색인 뒤 코드가 바뀌었으면 다시 색인하고 바뀐 것을 그린다', () => {

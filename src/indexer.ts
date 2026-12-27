@@ -1,14 +1,15 @@
 // 색인: 저장소에 있는 언어마다 정밀 어댑터를 돌리고, 정밀 색인기가 없거나 실패했거나 덮지 못한 파일은
 // 추정 층(Tree-sitter)으로 메워 사실을 모으고 그래프 저장소에 넣어요. 어느 언어가 실패해도 색인 전체는 멈추지 않아요.
 // 색인기는 늘 저장소 전체를 돌리고, 그래프에는 사실이 달라진 파일만 반영해요(증분 반영).
-import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { appendFacts, dropFiles, emptyFacts, IndexerMissing, type Facts, type RepoInfo } from './facts.ts';
+import { appendFacts, dropFiles, emptyFacts, IndexerMissing, SetupNeeded, type Facts, type RepoInfo } from './facts.ts';
 import { worktreeFingerprint } from './freshness.ts';
 import { GraphStore, type FileChanges, type LanguageCounts } from './graph/store.ts';
 import { inferredSource, listRepoFiles, repoView, runInferred } from './inferred/layer.ts';
 import { LANGUAGES, type LanguageSetup } from './languages.ts';
+import { realPath } from './locate.ts';
 import { gitRun } from './git.ts';
 import { countSkipped, describeSkipped, type SkippedFiles } from './skipped.ts';
 
@@ -95,7 +96,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const root = resolve(repoPath);
   // 색인기에는 링크를 푼 경로를 줘요. 색인기 프로세스의 작업 폴더는 실제 경로라(macOS의 /var → /private/var),
   // 링크 경로를 그대로 주면 색인기가 두 경로를 섞어 파일 경로를 잘못 낼 수 있어요. 답에 나오는 저장소 경로는 부른 그대로예요.
-  const { info, commit, isIgnored } = repoInfo(realpathSync(root));
+  const { info, commit, isIgnored } = repoInfo(realPath(root));
   // 색인기를 돌리기 전에 잰 작업 트리 지문. 도는 사이에 파일이 바뀌면 다음 질문이 낡았다고 표시해요.
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);
@@ -121,7 +122,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
       adapters.push(...done.adapters);
       if (done.fallback) {
         fallbacks.push(done.fallback);
-        process.stderr.write(fallbackNotice(done.fallback));
+        process.stderr.write(fallbackNotice(done.fallback, done.setupNeeded));
       }
     }
   } finally {
@@ -164,10 +165,12 @@ async function indexLanguage(
   info: RepoInfo,
   files: Set<string>,
   workDir: string,
-): Promise<{ facts: Facts; adapters: string[]; fallback: Fallback | null }> {
+): Promise<{ facts: Facts; adapters: string[]; fallback: Fallback | null; setupNeeded: boolean }> {
   const adapters: string[] = [];
   let precise = emptyFacts();
   let fallback: Fallback | null = null;
+  // 실패 내용에 할 일이 다 적혀 있는지(SetupNeeded).
+  let setupNeeded = false;
   const { precise: adapter, inferred } = setup;
   if (adapter?.applies(info)) {
     const disabled = (process.env[DISABLE_INDEXERS_ENV] ?? '').split(',').map((s) => s.trim());
@@ -185,24 +188,31 @@ async function indexLanguage(
         precise = await adapter.index(info, workDir);
         adapters.push(adapter.name);
       } catch (e) {
+        if (e instanceof SetupNeeded) {
+          setupNeeded = true;
+          if (e.facts) {
+            precise = e.facts;
+            adapters.push(adapter.name);
+          }
+        }
         fallback = e instanceof IndexerMissing ? failed('missing') : failed('failed', e instanceof Error ? e.message : String(e));
       }
     }
   }
-  if (!inferred) return { facts: precise, adapters, fallback };
+  if (!inferred) return { facts: precise, adapters, fallback, setupNeeded };
 
   // 정밀 사실이 덮지 못한 이 언어의 파일(패키지 밖 파일, 정밀 색인기가 없거나 실패한 경우 전부). 뺄 파일(생성된 코드 등)은 빼요.
   const covered = new Set(precise.files.map((f) => f.path));
   const view = repoView(info, files);
   const uncovered = [...files].filter((p) => inferred.owns(p) && !covered.has(p) && !inferred.excluded(p, view.read(p) ?? '', view));
-  if (uncovered.length === 0) return { facts: precise, adapters, fallback };
+  if (uncovered.length === 0) return { facts: precise, adapters, fallback, setupNeeded };
 
   const guessed = withoutCovered(await runInferred(inferred, info, { emit: (p) => !covered.has(p), precise }), covered);
   if (guessed.files.length > 0) adapters.push(inferredSource(inferred));
   const facts = emptyFacts();
   appendFacts(facts, precise);
   appendFacts(facts, guessed);
-  return { facts, adapters, fallback };
+  return { facts, adapters, fallback, setupNeeded };
 }
 
 /** untrusted 색인기가 낸 심볼과 관계를 추정으로 낮춰요. */
@@ -225,15 +235,15 @@ function withoutCovered(facts: Facts, covered: Set<string>): Facts {
 }
 
 /** 정밀 색인기 대신 추정 층으로 색인했다는 안내(stderr). 무엇을 어떻게 설치하는지 적어요. */
-function fallbackNotice(f: Fallback): string {
+function fallbackNotice(f: Fallback, setupNeeded: boolean): string {
   const what = f.reason === 'missing' ? `${f.indexer}(${f.language} 정밀 색인기)를 찾지 못했어요.` : `${f.indexer}(${f.language} 정밀 색인기)가 실패했어요: ${f.error}`;
   const then = f.inferredBy
-    ? `${f.language} 파일은 추정 층(${f.inferredBy})으로 색인했어요. 답에 confidence: inferred로 나와요.`
+    ? `${setupNeeded ? `정밀로 색인하지 못한 ${f.language}` : f.language} 파일은 추정 층(${f.inferredBy})으로 색인했어요. 답에 confidence: inferred로 나와요.`
     : `${f.language} 파일은 색인하지 않았어요(추정 규칙이 아직 없어요).`;
   const install = f.reason === 'missing' ? `설치: ${f.install}
 설치한 뒤 다시 색인하면 정밀 색인으로 바뀌어요.` : `설치나 패키지 설정을 확인해요. 설치: ${f.install}`;
+  // 할 일이 실패 내용에 이미 적혀 있으면 설치 안내를 덧붙이지 않아요.
   return `code-atlas: ${what}
 ${then}
-${install}
-`;
+${setupNeeded ? '' : `${install}\n`}`;
 }

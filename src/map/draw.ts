@@ -1,14 +1,15 @@
-// `map` 명령: 색인이 없거나 낡았으면 먼저 색인하고, 그래프에서 코드 지도 자료를 뽑아 HTML 한 장으로 그려요.
+// `map` 명령: 색인이 없거나 낡았거나 형식이 옛것이면 먼저 색인하고, 그래프에서 코드 지도 자료를 뽑아 HTML 한 장으로 그려요.
 // 화면은 같은 폴더의 template.html이고, 자료는 그 안의 code-map-data 자리에 JSON으로 들어가요.
 // 같은 자리에 이름 단위 그래프 화면(graph.html, 자료는 symbol-graph-data)도 그려요. 코드 지도의 파일에서 이어져요.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isStale } from '../freshness.ts';
-import { GraphStore } from '../graph/store.ts';
+import { GraphStore, OutdatedIndex } from '../graph/store.ts';
 import { indexRepo } from '../indexer.ts';
 import { defaultDb } from '../locate.ts';
 import { matches, words } from '../query/search.ts';
+import type { SkippedFiles } from '../skipped.ts';
 import { codeMapData, type MapData } from './data.ts';
 import { type GraphData, symbolGraphData } from './graph-data.ts';
 
@@ -50,7 +51,7 @@ export interface DrawSummary {
   out: string;
   /** 이름 단위 그래프 화면(코드 지도의 파일에서 이어져요). */
   graph: string;
-  /** 그리기 전에 색인했는지(색인이 없거나 낡았을 때). */
+  /** 그리기 전에 색인했는지(색인이 없거나 낡았거나 형식이 옛것일 때). */
   indexed: boolean;
   branch: string | null;
   commit: string | null;
@@ -60,17 +61,29 @@ export interface DrawSummary {
   cycles: number;
   /** 그래프 화면에 담은 노드(이름과 파일) 수. */
   nodes: number;
+  /** 지원하지 않는 언어라 지도에 없는 코드 파일. 없으면 전체 0. */
+  skippedFiles: SkippedFiles;
 }
 
 export async function drawCodeMap(opts: DrawOptions): Promise<DrawSummary> {
   const repo = resolve(opts.repo);
   const db = resolve(opts.db ?? defaultDb(repo));
-  let store = GraphStore.openExisting(db);
-  // 색인이 낡았으면 지도가 지금 코드와 어긋나요. 색인은 바뀐 파일만 그래프에 반영해서 다시 해도 그래프 쪽은 빨라요.
-  const indexed = store === null || isStale(store.meta()) === true;
+  let store: GraphStore | null = null;
+  // 색인해야 하는 까닭. null이면 있는 색인을 그대로 써요.
+  let why: string | null = null;
+  try {
+    store = GraphStore.openExisting(db);
+    // 색인이 낡았으면 지도가 지금 코드와 어긋나요. 색인은 바뀐 파일만 그래프에 반영해서 다시 해도 그래프 쪽은 빨라요.
+    if (store === null) why = '없어서 먼저';
+    else if (isStale(store.meta()) === true) why = '낡아서 다시';
+  } catch (e) {
+    if (!(e instanceof OutdatedIndex)) throw e;
+    why = '옛 형식이라 다시';
+  }
+  const indexed = why !== null;
   if (indexed) {
     store?.close();
-    process.stderr.write(`색인이 ${store ? '낡아서 다시' : '없어서 먼저'} 색인해요: ${repo}\n`);
+    process.stderr.write(`색인이 ${why} 색인해요: ${repo}\n`);
     await indexRepo(repo, db);
     store = GraphStore.openExisting(db)!;
   }
@@ -100,6 +113,7 @@ export async function drawCodeMap(opts: DrawOptions): Promise<DrawSummary> {
       backwardImports: data.back.length,
       cycles: data.cycles.length,
       nodes: graphData.nodes.length,
+      skippedFiles: data.skippedFiles,
     };
   } finally {
     store!.close();

@@ -1,8 +1,7 @@
 // Go 추정 규칙: tree-sitter-go 구문 나무에서 정의, 사용처, import를 뽑아요.
 // 이름 잇기는 추정 층(layer.ts)이 해요. 파일 고르기와 import 풀기는 정밀 어댑터와 같은 Go 관례를,
 // 사용처의 종류는 정밀 어댑터가 쓰는 것과 같은 문법 읽기(go-syntax.ts)를 써요.
-import { posix } from 'node:path';
-import { goRole, isExcludedGo, isExportedGo, isGoTestEntry, namedGoModules, ownsGo, packageDirOf } from '../adapters/go-conventions.ts';
+import { goPackageFiles, goPackageKey, goRole, isExcludedGo, isExportedGo, isGoTestEntry, namedGoModules, ownsGo, packageDirOf } from '../adapters/go-conventions.ts';
 import { goSyntax, type GoSyntax } from '../adapters/go-syntax.ts';
 import { positionKey, type SymbolKind } from '../facts.ts';
 import { perRepo, type FileSyntax, type InferredLanguage, type SyntaxReference } from './layer.ts';
@@ -207,17 +206,7 @@ class Extractor {
 
 const modules = perRepo((repo) => namedGoModules(repo.files, (path) => repo.read(path)));
 
-/** 폴더마다의 Go 파일(_test.go 빼고). 패키지를 가져오면 이 파일들을 가져와요. */
-const packageFiles = perRepo((repo) => {
-  const out = new Map<string, string[]>();
-  for (const f of [...repo.files].sort()) {
-    if (!ownsGo(f) || goRole(f) === 'test') continue;
-    const list = out.get(posix.dirname(f));
-    if (list) list.push(f);
-    else out.set(posix.dirname(f), [f]);
-  }
-  return out;
-});
+const packageFiles = perRepo((repo) => goPackageFiles(repo.files));
 
 /** tree-sitter-go의 식별자와 글·주석 노드. Go의 글에는 식을 끼우지 않아요. */
 const GO_NODES: CodeIdentifierNodes = {
@@ -235,15 +224,15 @@ export const goInferred: InferredLanguage = {
   owns: ownsGo,
   publicity: {
     isPublic: isExportedGo,
-    packageOf: (path, text) => `${posix.dirname(path)} ${/^package\s+([\p{L}\p{N}_]+)/mu.exec(text)?.[1] ?? ''}`,
+    packageOf: (path, text) => goPackageKey(path, /^package\s+([\p{L}\p{N}_]+)/mu.exec(text)?.[1] ?? ''),
   },
   isEntryPoint: isGoTestEntry,
   excluded: (path, text) => isExcludedGo(path, text),
   role: (path) => goRole(path),
-  scopeKey: (path, syntax) => `${posix.dirname(path)} ${syntax.namespace ?? ''}`,
+  scopeKey: (path, syntax) => goPackageKey(path, syntax.namespace ?? ''),
   extract: (root) => new Extractor(root).out,
   resolveImport(_fromPath, spec, repo) {
     const dir = packageDirOf(spec, modules(repo));
-    return dir === null ? null : (packageFiles(repo).get(dir === '' ? '.' : dir) ?? null);
+    return dir === null ? null : (packageFiles(repo).get(dir) ?? null);
   },
 };

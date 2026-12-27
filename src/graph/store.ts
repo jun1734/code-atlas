@@ -61,6 +61,9 @@ CREATE INDEX IF NOT EXISTS relations_to_path ON relations(to_path);
 CREATE INDEX IF NOT EXISTS relations_from_file ON relations(from_file_id);
 `;
 
+/** 스키마 버전이 다른 옛 색인을 읽으려 할 때. 다시 색인하면 돼요(map은 알아서 다시 색인해요). */
+export class OutdatedIndex extends Error {}
+
 export interface IndexMeta {
   repoRoot: string;
   /** 색인한 커밋. git 저장소가 아니면 null. */
@@ -201,14 +204,14 @@ export class GraphStore {
     return new GraphStore(db);
   }
 
-  /** 이미 있는 색인 파일만 열어요. 파일이 없으면 null, 스키마 버전이 다르면 다시 색인하라는 오류를 던져요. */
+  /** 이미 있는 색인 파일만 열어요. 파일이 없으면 null, 스키마 버전이 다르면 다시 색인하라는 OutdatedIndex를 던져요. */
   static openExisting(path: string): GraphStore | null {
     if (!existsSync(path)) return null;
     const db = new DatabaseSync(path, { readOnly: true });
     const row = db.prepare(`SELECT value FROM meta WHERE key = 'schema'`).get() as { value: string } | undefined;
     if (row?.value !== SCHEMA_VERSION) {
       db.close();
-      throw new Error(
+      throw new OutdatedIndex(
         `색인의 스키마 버전(${row?.value ?? '없음'})이 이 도구(${SCHEMA_VERSION})와 달라요. code-atlas index 로 다시 색인해요: ${path}`,
       );
     }

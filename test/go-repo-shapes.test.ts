@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { crc32 } from 'node:zlib';
-import { expected, indexFixture, type IndexedFixture } from './harness.ts';
+import { expected, fixtureDir, indexFixture, type IndexedFixture } from './harness.ts';
 
 const uses = (answer: any) => answer.uses.items.map((u: any) => [u.path, u.line, u.column, u.kind, u.in ?? null, u.confidence, u.source]);
 
@@ -134,9 +134,68 @@ describe('Go 의존성을 받아 두지 않은 저장소', () => {
     assert.match(fx.firstLog, /go mod download/);
   });
 
+  it('go가 알려 주는 할 일까지 온전히 적고, scip-go 설치 명령은 덧붙이지 않아요', () => {
+    assert.doesNotMatch(fx.firstSummary.fallbacks[0].error, /to add:\s*$/m);
+    assert.doesNotMatch(fx.firstLog, /go install/);
+  });
+
   it('도구가 대신 받지 않고 저장소도 바꾸지 않아요', () => {
     assert.equal(existsSync(join(cache.cache, DEP.split('/')[0]!)), false);
     assert.equal(fx.gitStatus(), '');
+  });
+});
+
+/** 모듈 하나에 받아 두지 않은 의존성을 쓰는 패키지를 더해요. */
+const missingIn = (module: string) => ({
+  [`${module}/go.mod`]: `${readFileSync(join(fixtureDir, 'go_multi_sample', module, 'go.mod'), 'utf8')}\nrequire ${DEP} v1.0.0\n`,
+  [`${module}/extra/dep.go`]: `package extra\n\nimport "${DEP}"\n\nfunc useDep() { dep.Do() }\n`,
+});
+const taxUses = (fx: IndexedFixture) => fx.ask('context', 'Tax').uses.items.map((u: any) => [u.path, u.confidence, u.source]).sort();
+const TAX_CALLERS = ['app/main.go', 'lib/money/money_test.go', 'tools/report/report.go'];
+
+// tools는 go.work 밖이고, app은 go.work 안이에요.
+for (const [broken, caller] of [['tools', 'tools/report/report.go'], ['app', 'app/main.go']] as const) {
+  describe(`Go 모듈 하나(${broken})만 의존성이 없는 저장소`, () => {
+    let cache: ReturnType<typeof moduleCache>;
+    let fx: IndexedFixture;
+    before(() => {
+      cache = moduleCache(false);
+      fx = indexFixture('go_multi_sample', { env: cache.env, extraFiles: missingIn(broken) });
+    });
+    after(() => {
+      fx?.dispose();
+      cache?.dispose();
+    });
+
+    it('멀쩡한 모듈은 정밀로 두고 그 모듈만 추정 층으로 색인하며 go mod download를 안내해요', () => {
+      const s = fx.firstSummary;
+      assert.ok(s.adapters.includes('scip-go') && s.adapters.includes('tree-sitter-go'), s.adapters.join());
+      assert.deepEqual(s.fallbacks.map((f: any) => [f.language, f.reason]), [['go', 'failed']]);
+      assert.match(s.fallbacks[0].error, new RegExp(`go mod download[\\s\\S]*\\n${broken}: `));
+      assert.match(fx.firstLog, /go mod download/);
+      assert.deepEqual(
+        taxUses(fx),
+        TAX_CALLERS.map((path) => (path === caller ? [path, 'inferred', 'tree-sitter-go'] : [path, 'precise', 'scip-go'])),
+      );
+      assert.equal(fx.gitStatus(), '');
+    });
+  });
+}
+
+describe('의존성이 없는 모듈을 다른 모듈이 가져다 쓰는 저장소', () => {
+  let cache: ReturnType<typeof moduleCache>;
+  let fx: IndexedFixture;
+  before(() => {
+    cache = moduleCache(false);
+    fx = indexFixture('go_multi_sample', { env: cache.env, extraFiles: missingIn('lib') });
+  });
+  after(() => {
+    fx?.dispose();
+    cache?.dispose();
+  });
+
+  it('가져다 쓰는 모듈도 추정 층으로 색인해서 모듈 사이의 사용처를 잃지 않아요', () => {
+    assert.deepEqual(taxUses(fx), TAX_CALLERS.map((path) => [path, 'inferred', 'tree-sitter-go']));
   });
 });
 

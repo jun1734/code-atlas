@@ -409,6 +409,7 @@ if (!showFileFromHash()) renderFiles();
 $('#foot').append(
   h('p', {}, h('b', {}, '읽는 법. '), '모듈은 저장소 설정의 규칙으로 정했어요. 위에서부터 처음 맞는 규칙이 파일의 모듈이고, 어느 규칙에도 맞지 않는 파일은 지도에 없어요.'),
   h('ul', {}, D.rules.map((r) => h('li', {}, h('code', {}, r.path), ' → ', r.module ? h('code', {}, r.module) : '{module} 자리의 폴더 이름'))),
+  D.skippedFiles.total ? h('p', {}, h('b', {}, '빠진 파일. '), `지원하지 않는 언어라 이 지도에 없는 코드 파일이 ${nf(D.skippedFiles.total)}개예요(${Object.entries(D.skippedFiles.byExtension).map(([ext, n]) => `${ext} ${nf(n)}`).join(', ')}).`) : '',
   h('p', {}, h('b', {}, '테스트 열. '), '테스트 파일이 그 파일을 직접 import하면 "직접", barrel처럼 다시 내보내는 파일을 거쳐 그 파일의 이름을 쓰면 "묶음 경유"예요. 실행 커버리지가 아니에요. 다른 화면을 거쳐 테스트되는 파일도 "없음"으로 나와요.'),
   h('p', {}, h('b', {}, '변경 횟수. '), '최근 90일 동안 그 파일을 건드린 커밋 수예요(병합 커밋 제외).'),
 );
