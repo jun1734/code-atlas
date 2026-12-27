@@ -1,6 +1,6 @@
 // 빠진 파일 알림: 지원하지 않는 언어의 코드 파일이 색인 요약과 모든 답의 index.skippedFiles에 나와요.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -38,6 +38,20 @@ describe('빠진 파일 알림', () => {
       ['detect_changes', '--base', 'HEAD', '--head', 'HEAD'],
     ];
     for (const q of questions) assert.deepEqual(fx.ask(...q).index.skippedFiles, skipped, q.join(' '));
+  });
+
+  it('map의 출력과 HTML 자료에도 같은 모양으로 나온다', () => {
+    const work = mkdtempSync(join(tmpdir(), 'code-atlas-map-'));
+    try {
+      const out = join(work, 'map.html');
+      const r = runCliRaw(['map', '--repo', fx.repo, '--db', join(work, 'atlas.db'), '--out', out]);
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout).skippedFiles, skipped);
+      const data = /id="code-map-data">([\s\S]*?)<\/script>/.exec(readFileSync(out, 'utf8'))![1]!;
+      assert.deepEqual(JSON.parse(data).skippedFiles, skipped);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   });
 
   it('MCP의 답도 명령줄과 같다', async () => {

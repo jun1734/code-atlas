@@ -277,7 +277,7 @@ export function check(store: GraphStore, limit: number, configPath?: string, roo
   const isPrivate = nameGlobToRegExp(config.unused.private);
   const ignore = new Set(config.unused.ignore);
   // 이름의 모양으로 공개를 가리는 언어의 비공개 이름과, 도구가 이름을 보고 부르는 진입점은 그 언어의 규칙이 가려요.
-  const listed = (d: (typeof definitions)[number]) => {
+  const reportableAsUnused = (d: (typeof definitions)[number]) => {
     const rules = inferredForFile(d.definition.path);
     return (rules?.publicity?.isPublic(d.name) ?? true) && !rules?.isEntryPoint?.(d.name, d.definition.path);
   };
@@ -289,7 +289,7 @@ export function check(store: GraphStore, limit: number, configPath?: string, roo
       !isPrivate.test(d.name) &&
       !ignore.has(d.name) &&
       !used.has(d.key) &&
-      listed(d),
+      reportableAsUnused(d),
   );
 
   return {

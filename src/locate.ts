@@ -22,7 +22,7 @@ const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
  * macOS의 /var → /private/var처럼 같은 폴더를 두 경로로 부를 수 있고, 작업 폴더(process.cwd)는 늘 실제 경로예요.
  * Windows가 아니면 native를 써서 대소문자를 가리지 않는 파일 시스템(macOS)의 표기도 맞춰 보려 해요.
  */
-function realPath(path: string): string {
+export function realPath(path: string): string {
   try {
     return process.platform === 'win32' ? realpathSync(path) : realpathSync.native(path);
   } catch {

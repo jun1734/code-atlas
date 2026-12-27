@@ -29,6 +29,35 @@ export interface GoModule {
   dir: string;
 }
 
+/** 모듈 경로(`module` 줄)를 아는 모듈. */
+export interface NamedGoModule extends GoModule {
+  path: string;
+}
+
+/** import 경로의 패키지가 든 저장소 안 모듈(모듈 경로가 가장 긴 것). 저장소 밖 패키지면 undefined. */
+export function moduleOfSpec(spec: string, modules: readonly NamedGoModule[]): NamedGoModule | undefined {
+  return modules.filter((m) => spec === m.path || spec.startsWith(`${m.path}/`)).sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+/** 같은 패키지(이름을 import 없이 함께 쓰는 파일)의 열쇠: 폴더와 package 이름. */
+export const goPackageKey = (path: string, packageName: string): string => `${posix.dirname(path)} ${packageName}`;
+
+/**
+ * 폴더마다의 Go 파일(_test.go 빼고, 경로순). 패키지를 가져오면 이 파일들을 가져와요.
+ * 폴더는 packageDirOf의 답과 같은 꼴이에요('' = 뿌리).
+ */
+export function goPackageFiles(files: Iterable<string>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const f of [...files].sort()) {
+    if (!ownsGo(f) || goRole(f) === 'test') continue;
+    const dir = posix.dirname(f) === '.' ? '' : posix.dirname(f);
+    const list = out.get(dir);
+    if (list) list.push(f);
+    else out.set(dir, [f]);
+  }
+  return out;
+}
+
 /**
  * go.mod가 있는 폴더들. go 명령이 패키지로 보지 않는 폴더(vendor, testdata, '.'이나 '_'로 시작) 안의 것은 빼요.
  */
@@ -45,13 +74,13 @@ export function goModules(files: Iterable<string>): GoModule[] {
 export const modulePathOf = (goMod: string): string | null => /^module\s+"?([^\s"]+)/m.exec(goMod)?.[1] ?? null;
 
 /** import 경로가 가리키는 저장소 안 폴더(저장소 기준, '' = 뿌리). 저장소 밖 패키지면 null. */
-export function packageDirOf(spec: string, modules: readonly { path: string; dir: string }[]): string | null {
-  const module = modules.filter((m) => spec === m.path || spec.startsWith(`${m.path}/`)).sort((a, b) => b.path.length - a.path.length)[0];
+export function packageDirOf(spec: string, modules: readonly NamedGoModule[]): string | null {
+  const module = moduleOfSpec(spec, modules);
   return module ? posix.join(module.dir, spec.slice(module.path.length + 1)) : null;
 }
 
 /** go.mod에서 읽은 모듈 경로와 그 폴더. 모듈 경로가 없는 go.mod는 빼요. */
-export function namedGoModules(files: Iterable<string>, read: (path: string) => string | null): { path: string; dir: string }[] {
+export function namedGoModules(files: Iterable<string>, read: (path: string) => string | null): NamedGoModule[] {
   return goModules(files).flatMap(({ dir }) => {
     const path = modulePathOf(read(dir ? `${dir}/go.mod` : 'go.mod') ?? '');
     return path ? [{ path, dir }] : [];

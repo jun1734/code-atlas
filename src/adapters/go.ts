@@ -4,14 +4,15 @@
 // 않게(ADR-0002) go 명령의 환경 변수를 정해요.
 //
 // scip-go는 모듈 캐시에 의존성이 없어도 성공으로 끝나고 그 이름을 잇지 못한 색인을 내요. 그래서 색인 전에 오프라인
-// `go list`로 확인하고, 빠진 것이 있으면 던져서 추정 층으로 색인하게 해요.
+// `go list`로 확인하고, 빠진 것이 있는 모듈(과 그 모듈을 가져다 쓰는 모듈)은 색인하지 않고 SetupNeeded로 알려
+// 추정 층이 메우게 해요. 나머지 모듈은 정밀로 색인해요.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, posix, relative, resolve } from 'node:path';
-import { appendFacts, emptyFacts, IndexerMissing, type LanguageAdapter, type RepoInfo } from '../facts.ts';
-import { listRepoFiles } from '../inferred/layer.ts';
+import { appendFacts, emptyFacts, IndexerMissing, type LanguageAdapter, type RepoInfo, SetupNeeded } from '../facts.ts';
+import { listRepoFiles, repoView } from '../inferred/layer.ts';
 import { run, runOrThrow } from '../run.ts';
 import { scipToFacts } from '../scip/to-facts.ts';
-import { goModules, isExcludedGo, namedGoModules, ownsGo, packageDirOf } from './go-conventions.ts';
+import { goModules, isExcludedGo, moduleOfSpec, type NamedGoModule, namedGoModules, ownsGo, packageDirOf } from './go-conventions.ts';
 import { refineGoFacts } from './go-refine.ts';
 
 /** 시험한 scip-go 버전. README와 CI도 이 버전을 깔아요. */
@@ -64,15 +65,55 @@ function keepWorkSum(goWork: string): () => void {
 /** 의존성이 없어서 패키지를 읽지 못할 때 go list가 내는 말. */
 const MISSING_DEPENDENCY = /module lookup disabled|missing go\.sum entry|import lookup disabled|replaced but not required|replacement directory .* does not exist/;
 
-/** 받아 두지 않은 의존성 때문에 읽지 못한 패키지의 오류(go list의 말). 없으면 빈 목록. */
-function missingDependencies(moduleRoot: string, env: Record<string, string>, modules: { path: string; dir: string }[]): string[] {
-  const out = runOrThrow('go', ['list', '-e', '-deps', '-test', '-f', '{{if .Error}}{{.Error.Err}}{{end}}', './...'], moduleRoot, env);
-  return out.split('\n').filter((line) => {
-    if (!MISSING_DEPENDENCY.test(line)) return false;
+/**
+ * 모듈 하나를 오프라인 `go list`로 확인해요.
+ * missing: 받아 두지 않은 의존성 때문에 읽지 못한 패키지의 오류(go list의 말, 여러 줄이면 한 줄로 이어요).
+ * uses: 이 모듈이 (거쳐서라도) 가져다 쓰는 저장소 안 모듈의 폴더.
+ */
+function checkModule(moduleRoot: string, env: Record<string, string>, modules: NamedGoModule[]): { missing: string[]; uses: Set<string> } {
+  // 패키지마다 `@pkg <import 경로>`로 시작하고, 오류가 있으면 `@err` 뒤에 go의 말(여러 줄일 수 있어요)이 와요.
+  // Windows의 셸을 거치므로 틀에 줄바꿈과 큰따옴표를 넣지 않아요.
+  const format = '@pkg {{.ImportPath}}{{if .Error}} @err {{.Error.Err}}{{end}}';
+  let out: string;
+  try {
+    out = runOrThrow('go', ['list', '-e', '-deps', '-test', '-f', format, './...'], moduleRoot, env);
+  } catch (e) {
+    // -e여도 모듈 그래프를 읽지 못하면 go list가 통째로 실패해요.
+    const message = e instanceof Error ? e.message : String(e);
+    if (!MISSING_DEPENDENCY.test(message)) throw e;
+    return { missing: [message.replace(/\n\t/g, ' ').split('\n').find((line) => MISSING_DEPENDENCY.test(line))!], uses: new Set() };
+  }
+  const uses = new Set<string>();
+  const errors: string[] = [];
+  for (const entry of out.split(/^@pkg /m).slice(1)) {
+    const [head, error] = entry.split(' @err ');
+    const module = moduleOfSpec(head!.trim().split(' ')[0]!, modules);
+    if (module) uses.add(module.dir);
+    if (error !== undefined) errors.push(error.trim().replace(/\s*\n\s*/g, ' '));
+  }
+  const missing = errors.filter((error) => {
+    if (!MISSING_DEPENDENCY.test(error)) return false;
     // 저장소 안 모듈에 없는 패키지(아직 만들지 않은 생성 코드 등)는 받아 올 의존성이 아니에요.
-    const spec = /cannot find module providing package (\S+?):/.exec(line)?.[1];
+    const spec = /cannot find module providing package (\S+?):/.exec(error)?.[1];
     return spec === undefined || packageDirOf(spec, modules) === null;
   });
+  return { missing, uses };
+}
+
+/**
+ * 정밀로 색인할 수 없는 모듈의 폴더와 그 까닭. 의존성이 없는 모듈을 가져다 쓰는 모듈도 넣어요:
+ * 그 모듈의 심볼을 정밀로 색인하지 않으면, 정밀 층의 사용처가 가리킬 정의가 없어 사라져요.
+ */
+function unreadyModules(checked: { dir: string; missing: string[]; uses: Set<string> }[]): Map<string, string> {
+  const unready = new Map(checked.filter((m) => m.missing.length > 0).map((m) => [m.dir, m.missing[0]!]));
+  for (let size = -1; size !== unready.size; ) {
+    size = unready.size;
+    for (const m of checked) {
+      const broken = [...m.uses].find((dir) => unready.has(dir));
+      if (broken !== undefined && !unready.has(m.dir)) unready.set(m.dir, `의존성이 없는 모듈 ${broken || '.'}을(를) 가져다 써요`);
+    }
+  }
+  return unready;
 }
 
 /**
@@ -85,14 +126,6 @@ function pinRepoModules(symbol: string, modules: ReadonlySet<string>): string {
 
 /** 색인기가 저장소 밖(빌드 캐시 등)의 문서를 낼 수 있어서 모듈 폴더 안의 것만 넣어요. */
 const insideModule = (path: string) => !isAbsolute(path) && !/^[A-Za-z]:/.test(path) && !posix.normalize(path).startsWith('..');
-
-function readSource(root: string, path: string): string | null {
-  try {
-    return readFileSync(join(root, path), 'utf8');
-  } catch {
-    return null;
-  }
-}
 
 /** Go 모듈과 Go 파일이 다 있는 저장소의 모듈들. */
 function modulesOf(repo: RepoInfo) {
@@ -116,8 +149,9 @@ export const goAdapter: LanguageAdapter = {
 
   async index(repo, workDir) {
     if (!run('scip-go', ['--version']).ok) throw new IndexerMissing(`scip-go를 찾지 못했어요.`, SCIP_GO_INSTALL);
-    const readText = (path: string) => readSource(repo.root, path);
-    const named = namedGoModules(listRepoFiles(repo), readText);
+    const files = listRepoFiles(repo);
+    const readText = repoView(repo, files).read;
+    const named = namedGoModules(files, readText);
     const names = new Set(named.map((m) => m.path));
     const modules = modulesOf(repo).map(({ dir }) => {
       const root = resolve(repo.root, dir);
@@ -125,18 +159,13 @@ export const goAdapter: LanguageAdapter = {
     });
     const restore = [...new Set(modules.flatMap((m) => m.goWork ?? []))].map(keepWorkSum);
     const raw = emptyFacts();
+    let unready: Map<string, string>;
+    let indexed = 0;
     try {
-      const missing = modules.flatMap(({ dir, root, goWork }) => {
-        const errors = missingDependencies(root, offlineEnv(root, goWork), named);
-        return errors.length > 0 ? [`${dir || '.'}: ${errors[0]}`] : [];
-      });
-      if (missing.length > 0) {
-        throw new Error(
-          '받아 두지 않은 Go 의존성이 있어요. 아래 폴더에서 `go mod download`를 돌린 뒤 다시 색인해요(go.mod에 없는 의존성이면 `go mod tidy`). 도구가 대신 받지 않아요.\n' +
-          missing.join('\n'),
-        );
-      }
+      unready = unreadyModules(modules.map(({ dir, root, goWork }) => ({ dir, ...checkModule(root, offlineEnv(root, goWork), named) })));
       for (const [i, { dir, root, goWork }] of modules.entries()) {
+        if (unready.has(dir)) continue;
+        indexed++;
         const out = join(workDir, `go-${i}.scip`);
         // 모듈 버전은 고정해요. 주지 않으면 git 커밋이 들어가 커밋마다 심볼 열쇠가 바뀌어요.
         runOrThrow('scip-go', ['index', '--module-version', '0', '--quiet', '--output', out], root, offlineEnv(root, goWork));
@@ -156,6 +185,14 @@ export const goAdapter: LanguageAdapter = {
     } finally {
       for (const r of restore) r();
     }
-    return refineGoFacts(raw, { readText, modules: named });
+    const facts = await refineGoFacts(raw, { readText, modules: named });
+    if (unready.size > 0) {
+      throw new SetupNeeded(
+        '받아 두지 않은 Go 의존성이 있어요. 아래 폴더에서 `go mod download`를 돌린 뒤 다시 색인해요(go.mod에 없는 의존성이면 `go mod tidy`). 도구가 대신 받지 않아요.\n' +
+          [...unready].map(([dir, why]) => `${dir || '.'}: ${why}`).join('\n'),
+        indexed > 0 ? facts : null,
+      );
+    }
+    return facts;
   },
 };

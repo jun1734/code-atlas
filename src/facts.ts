@@ -200,6 +200,18 @@ export interface LanguageAdapter {
   index(repo: RepoInfo, workDir: string): Promise<Facts>;
 }
 
+/**
+ * 저장소 쪽 준비(의존성 받기 등)가 모자라 정밀 색인을 다 하지 못했을 때 어댑터가 던져요. message에 할 일을 다 적어요.
+ * facts는 그래도 정밀로 색인한 부분이에요(하나도 없으면 null). 색인기는 남은 파일을 추정 층으로 메워요.
+ */
+export class SetupNeeded extends Error {
+  readonly facts: Facts | null;
+  constructor(message: string, facts: Facts | null) {
+    super(message);
+    this.facts = facts;
+  }
+}
+
 /** 정밀 색인기가 설치되어 있지 않아요. message에는 무엇이 없는지, install에는 설치 명령이 있어요. */
 export class IndexerMissing extends Error {
   readonly install: string;

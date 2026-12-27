@@ -9,6 +9,7 @@ import { repoModules } from '../modules.ts';
 import { check, scopedImports, stronglyConnected } from '../query/check.ts';
 import { gitOrNull } from '../git.ts';
 import { externalPackageOf } from './packages.ts';
+import type { SkippedFiles } from '../skipped.ts';
 
 /** 파일 찾아보기의 한 줄. 칸 이름이 짧은 건 자료가 HTML에 그대로 들어가서예요. */
 export interface MapFile {
@@ -72,6 +73,8 @@ export interface MapData {
   /** 외부 패키지의 보일 이름(설정에 적은 것만). */
   pkgNames: Record<string, string>;
   select: string | null;
+  /** 지원하지 않는 언어라 지도에 없는 코드 파일. */
+  skippedFiles: SkippedFiles;
   /** 이름 단위 그래프 화면의 파일 이름(같은 폴더). 파일 줄에서 `<graph>#file=<경로>`로 이어요. `map` 명령이 그릴 때 채워요. */
   graph?: string;
 }
@@ -209,5 +212,6 @@ export function codeMapData(store: GraphStore, configPath?: string): MapData {
     pkgUse,
     pkgNames: config.map.packages ?? {},
     select: config.map.select ?? backward[0]?.toModule ?? null,
+    skippedFiles: meta.skippedFiles,
   };
 }

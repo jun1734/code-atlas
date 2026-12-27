@@ -7,19 +7,18 @@
 //    저장소 밖 패키지의 import는 심볼 관계로 남겨요(코드 지도의 "외부 SDK").
 // 4) 사용처의 종류: scip-go 0.2.10은 모두 ReadAccess로 줘서 문법으로 가려요(kindConfidence: inferred). 타입에 품는 것은 extends예요.
 // 5) 인터페이스 구현: Go에는 implements 문이 없어요. scip-go가 준 타입 관계(supertypes)를 타입 이름 자리의 implements로 적어요.
-import { posix } from 'node:path';
 import { appendAll, dropFiles, positionKey, TYPE_KINDS, type Facts, type Range, type RelationFact, type SymbolFact } from '../facts.ts';
 import { parserFor } from '../inferred/tree-sitter.ts';
 import { parseSymbol } from '../scip/symbol.ts';
 import { HEAD_LENGTH } from './conventions.ts';
-import { goRole, isExcludedGo, packageDirOf } from './go-conventions.ts';
+import { goPackageFiles, goRole, isExcludedGo, type NamedGoModule, packageDirOf } from './go-conventions.ts';
 import { goSyntax, type GoSyntax } from './go-syntax.ts';
 
 export interface GoRefineOptions {
   /** 저장소 기준 경로의 소스 글. 읽지 못하면 null. */
   readText: (path: string) => string | null;
   /** 저장소 안 모듈들: 모듈 경로와 go.mod 폴더(저장소 기준, '' = 뿌리). */
-  modules: { path: string; dir: string }[];
+  modules: NamedGoModule[];
 }
 
 /** 패키지를 가리키는 심볼(`` `example.com/shop`/ ``)인지. */
@@ -60,12 +59,7 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
   }));
   const byKey = new Map(symbols.map((s) => [s.key, s]));
 
-  const packageFiles = new Map<string, string[]>();
-  for (const f of facts.files) {
-    if (f.role === 'test') continue;
-    const dir = posix.dirname(f.path);
-    packageFiles.set(dir, [...(packageFiles.get(dir) ?? []), f.path]);
-  }
+  const packageFiles = goPackageFiles(facts.files.map((f) => f.path));
 
   const relations: RelationFact[] = [];
   for (const r of facts.relations) {
@@ -80,7 +74,7 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
       if (spec === undefined) continue;
       const dir = packageDirOf(spec, opts.modules);
       if (dir === null) relations.push({ ...r, kind: 'import', from });
-      else for (const path of packageFiles.get(dir === '' ? '.' : dir) ?? []) relations.push({ ...r, kind: 'import', from, to: { path } });
+      else for (const path of packageFiles.get(dir) ?? []) relations.push({ ...r, kind: 'import', from, to: { path } });
       continue;
     }
     const target = byKey.get(key);
