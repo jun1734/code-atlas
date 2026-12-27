@@ -19,7 +19,7 @@
 
 **색인하면 저장소의 빌드 코드가 내 컴퓨터에서 실행될 수 있어요.** Go처럼 색인기가 저장소의 빌드를 거치는 언어가 있어요(네트워크는 쓰지 않아요. [ADR-0002](docs/adr/0002-indexers-may-run-offline-builds.md)). 믿지 못하는 저장소는 색인하지 마세요.
 
-Go 저장소는 의존성이 모듈 캐시(또는 `vendor/`)에 있어야 해요. 색인 전에 `go mod download`를 돌려 둬요. 도구가 대신 받지 않아요. scip-go가 없거나 실패하면 설치 안내가 나오고 Go 파일은 추정 층으로 색인해요(빌드 태그로 빠진 파일처럼 scip-go가 덮지 못한 파일도 추정 층이 메워요).
+Go 저장소는 의존성이 모듈 캐시(또는 `vendor/`)에 있어야 해요. 색인 전에 `go mod download`를 돌려 둬요. 도구가 대신 받지 않아요. 받아 두지 않은 의존성이 있으면 `go mod download`를 안내하고 Go 파일을 추정 층으로 색인해요. 모듈이 여러 개면(`go.work` 포함) 모듈마다 받아 둬요. scip-go가 없거나 실패하면 설치 안내가 나오고 Go 파일은 추정 층으로 색인해요(빌드 태그로 빠진 파일처럼 scip-go가 덮지 못한 파일도 추정 층이 메워요).
 
 정밀 색인기(scip-dart, scip-python, scip-typescript, scip-go)가 없거나 실패해도 색인은 끝나요. 무엇을 어떻게 설치하는지 stderr에 안내하고(색인 요약의 `fallbacks`에도 남아요), 그 언어는 추정 층(Tree-sitter)으로 색인해요. 추정 층의 답은 모두 `confidence: inferred`예요. 추정 층은 npm 패키지(WASM)라 따로 설치할 것이 없어요.
 
@@ -207,7 +207,7 @@ Python 예제(`test/fixtures/python_sample`, Dart와 섞인 `polyglot_sample`)�
 
 **한계: 차단 장치는 도구가 띄우는 자식 프로세스(scip-dart)를 덮지 못해요.** 장치는 Node의 `--import`라 Node 프로세스 안에서만 돌아요. scip-dart는 Dart 프로세스(`dart pub global run scip_dart`)예요. 프로세스 하나의 네트워크만 막는 일은 OS 기본 기능으로 고르게 할 수 없어서(Linux의 네트워크 이름 공간은 권한이 필요하고, Windows는 방화벽 규칙에 관리자 권한이 필요해요) 다음으로 대신해요.
 
-- 테스트 틀은 모든 도구 프로세스에 닫힌 곳(`127.0.0.1:9`)을 가리키는 `PUB_HOSTED_URL`과 HTTP 프록시(`HTTP_PROXY`, `HTTPS_PROXY`)를 줘요(`test/harness.ts`의 `CHILD_NETWORK_TRAP`). 자식이 pub이나 표준 HTTP 클라이언트로 패키지를 받으려 하면 연결이 거절돼 색인이 실패해요. 날 소켓까지는 막지 못해요.
+- 테스트 틀은 모든 도구 프로세스에 닫힌 곳(`127.0.0.1:9`)을 가리키는 `PUB_HOSTED_URL`, Go 모듈 프록시(`GOPROXY`)와 HTTP 프록시(`HTTP_PROXY`, `HTTPS_PROXY`)를 줘요(`test/harness.ts`의 `CHILD_NETWORK_TRAP`). 자식이 pub, go 명령이나 표준 HTTP 클라이언트로 패키지를 받으려 하면 연결이 거절돼 색인이 실패해요. 날 소켓까지는 막지 못해요.
 - scip-dart가 네트워크를 쓰지 않는다는 근거: 색인기는 `pub get`을 대신 돌리지 않고(위 "색인은 저장소를 바꾸지 않아요"), scip-dart는 이미 있는 `.dart_tool/package_config.json`이 가리키는 로컬 패키지 캐시의 소스를 Dart 분석기로 읽기만 해요(패키지를 받는 일은 `pub get`의 몫이에요). `dart pub global run`은 활성화해 둔 패키지를 로컬에서 돌려요. 위 덫을 단 채로 모든 테스트의 색인이 통과해요.
 
 CI(`.github/workflows/ci.yml`)는 Linux(ubuntu), Windows, macOS 세 곳에서 같은 검사를 돌려요. 정답은 OS별로 나누지 않아요.

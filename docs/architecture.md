@@ -176,7 +176,10 @@ SCIP에서 옮기는 규칙(`src/scip/to-facts.ts`):
 
 - **색인기**: scip-go 0.2.10(Apache-2.0). code-atlas에 묶지 않고 `go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10`로 설치해요. 없으면 `IndexerMissing`이에요.
 - **모듈마다**: `go.mod`가 있는 폴더(`vendor`, `testdata`, `.`·`_`로 시작하는 폴더 제외)에서 한 번씩 돌려요. `--module-version 0`으로 고정해요(주지 않으면 git 커밋이 들어가 커밋마다 열쇠가 바뀌어요). 열쇠는 `scip-go gomod <모듈> 0 \`<패키지>\`/<이름>`이라 OS와 무관해요.
-- **오프라인**: `GOPROXY=off`, `GONOPROXY=none`, `GOVCS=*:off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, `GOFLAGS=… -mod=readonly`(`vendor/modules.txt`가 있으면 `-mod=vendor`). `go.mod`·`go.sum`을 고치지 않아요.
+- **오프라인**: `GOPROXY=off`, `GONOPROXY=none`, `GOVCS=*:off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, `GOFLAGS=… -mod=readonly`(`vendor/modules.txt`가 있으면 `-mod=vendor`. workspace면 `go.work` 옆의 것). `go.mod`·`go.sum`을 고치지 않아요.
+- **go.work**: 모듈 폴더에서 저장소 뿌리까지 처음 만나는 `go.work`가 그 모듈을 `use`하면 `GOWORK`를 그 파일로, 아니면 `off`로 둬요(모듈을 담지 않은 workspace 안에서는 go 명령이 그 모듈의 패키지를 못 찾아요). go 명령은 `-mod=readonly`여도 `go.work.sum`에 적으므로 색인 뒤 원래대로 되돌려요.
+- **의존성 확인**: scip-go 0.2.10은 의존성이 모듈 캐시에 없어도 성공으로 끝나고 그 이름을 잇지 못해요. 그래서 색인 전에 모든 모듈에서 오프라인 `go list -e -deps -test ./...`를 돌려, 받아 두지 않은 의존성이 하나라도 있으면 Go 전체를 `failed`로 추정 층에 맡기고 `go mod download`를 안내해요. 저장소 안 모듈에 없는 패키지(만들지 않은 생성 코드 등)는 의존성으로 치지 않아요.
+- **모듈 사이**: 저장소 안 모듈의 심볼은 가져다 쓰는 쪽의 버전(`go.mod`의 버전, workspace면 `.`)을 `0`으로 바꿔 정의와 이어요. 저장소의 모듈을 `replace` 없이 배포된 버전으로 가져와도 저장소의 정의로 이어져요.
 - **경로**: `\`를 `/`로 바꾸고, 모듈 폴더 밖의 문서(빌드 캐시 등)는 빼요.
 - **빼는 파일**: `vendor/` 아래, 머리에 `// Code generated … DO NOT EDIT.` 줄이 있는 파일. **테스트 파일**: `_test.go`.
 - **열**: scip-go는 바이트로 세서 UTF-16 단위로 바꿔요(다른 언어와 같아요).
@@ -185,7 +188,7 @@ SCIP에서 옮기는 규칙(`src/scip/to-facts.ts`):
 - **다시 내보내기**: Go에는 없어요. 적합성 예제의 barrel 자리는 정의가 없는 `shop/doc.go`예요. 또 공개 이름이 대문자라 질문의 이름은 `conformance/fixture.json`의 `names`로 바꿔 물어요.
 - **사용처의 종류**: scip-go는 모두 읽기로 줘서 문법으로 가려요(`kindConfidence: 'inferred'`). 부르면 `call`, 대입·`++`/`--`·struct 글의 필드 이름은 `write`, struct·interface에 품은 타입(embedding)은 `extends`(쓰는 쪽은 바깥 타입), 타입 표기·타입 변환·`T{}`는 `reference`, 그 밖은 `read`예요.
 - **구현**: Go에는 `implements` 문이 없어서, scip-go가 준 타입 관계를 **타입 이름 자리**의 `implements`(`precise`)로 적어요. embedding으로 메서드를 물려받아 구현한 타입(`GiftCart`)도 들어가요.
-- **한계**: 의존성이 모듈 캐시에 없어도 scip-go 0.2.10은 성공으로 끝나고 그 이름을 잇지 못해요. 구현 관계의 자리에는 인터페이스 이름이 적혀 있지 않아서 `rename`이 `mismatch` 경고를 낼 수 있어요. `context` 말고 다른 질의는 Go로 아직 시험하지 않았어요.
+- **한계**: 의존성 확인은 모듈 하나만 빠져도 Go 전체를 추정 층으로 색인해요. 구현 관계의 자리에는 인터페이스 이름이 적혀 있지 않아서 `rename`이 `mismatch` 경고를 낼 수 있어요. `context` 말고 다른 질의는 Go로 아직 시험하지 않았어요.
 
 ## 추정 층
 

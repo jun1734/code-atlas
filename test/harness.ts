@@ -20,11 +20,15 @@ export const NETWORK_EXIT = 97;
 /**
  * 도구가 띄우는 자식 프로세스(scip-dart 등 Node가 아닌 색인기)에는 `--import` 장치가 닿지 않아요.
  * 그래서 모든 도구 프로세스에 닫힌 곳(127.0.0.1:9)을 가리키는 pub 저장소와 HTTP 프록시를 줘요.
- * 자식이 pub이나 표준 HTTP 클라이언트로 네트워크를 쓰려 하면 바로 연결이 거절돼 실패해요.
+ * 자식이 pub, go 모듈 프록시나 표준 HTTP 클라이언트로 네트워크를 쓰려 하면 바로 연결이 거절돼 실패해요.
  * 날 소켓까지 막지는 못해요(한계는 README의 "색인은 저장소를 바꾸지 않아요"와 docs/contract.md 약속 7).
  */
 export const CHILD_NETWORK_TRAP: Record<string, string> = {
   PUB_HOSTED_URL: 'http://127.0.0.1:9',
+  // go의 모듈 프록시. GONOPROXY·GOVCS는 프록시를 거치지 않고 직접 받는 길을 막아요.
+  GOPROXY: 'http://127.0.0.1:9',
+  GONOPROXY: 'none',
+  GOVCS: '*:off',
   HTTP_PROXY: 'http://127.0.0.1:9',
   HTTPS_PROXY: 'http://127.0.0.1:9',
   http_proxy: 'http://127.0.0.1:9',

@@ -1,0 +1,14 @@
+{
+  "Tax": [
+    ["app/main.go", 7, 17, "call", "main", "precise", "scip-go"],
+    ["tools/report/report.go", 6, 15, "call", "Report", "precise", "scip-go"],
+    ["lib/money/money_test.go", 6, 5, "call", "TestTax", "precise", "scip-go"]
+  ],
+  "Cart": [
+    ["app/main.go", 6, 17, "reference", "main", "precise", "scip-go"],
+    ["lib/money/money.go", 8, 10, "reference", "Cart.Add", "precise", "scip-go"]
+  ],
+  "Cart.Add": [["app/main.go", 7, 7, "call", "main", "precise", "scip-go"]],
+  "summarize": [["web/summary.py", 5, 7, "call", null, "precise", "scip-python"]],
+  "format": [["web/format.ts", 5, 22, "call", "shown", "precise", "scip-typescript"]]
+}
