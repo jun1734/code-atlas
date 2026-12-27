@@ -1,7 +1,7 @@
 // 색인: 저장소에 있는 언어마다 정밀 어댑터를 돌리고, 정밀 색인기가 없거나 실패했거나 덮지 못한 파일은
 // 추정 층(Tree-sitter)으로 메워 사실을 모으고 그래프 저장소에 넣어요. 어느 언어가 실패해도 색인 전체는 멈추지 않아요.
 // 색인기는 늘 저장소 전체를 돌리고, 그래프에는 사실이 달라진 파일만 반영해요(증분 반영).
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { appendFacts, dropFiles, emptyFacts, IndexerMissing, type Facts, type RepoInfo } from './facts.ts';
@@ -10,6 +10,7 @@ import { GraphStore, type FileChanges, type LanguageCounts } from './graph/store
 import { inferredSource, listRepoFiles, repoView, runInferred } from './inferred/layer.ts';
 import { LANGUAGES, type LanguageSetup } from './languages.ts';
 import { gitRun } from './git.ts';
+import { countSkipped, describeSkipped, type SkippedFiles } from './skipped.ts';
 
 /**
  * 정밀 색인기를 설치되지 않은 것으로 칠 이름(쉼표로 여럿). 예: CODE_ATLAS_DISABLE_INDEXERS=scip-dart
@@ -45,6 +46,8 @@ export interface IndexSummary {
   files: number;
   symbols: number;
   relations: number;
+  /** 지원하지 않는 언어라 색인하지 않은 코드 파일. 없으면 전체 0. */
+  skippedFiles: SkippedFiles;
   /** 언어별 개수와 관계의 정밀/추정 비율. */
   languages: Record<string, LanguageCounts>;
   /** 이번에 그래프에 반영한 파일. 처음 색인이면 모두 added예요. */
@@ -90,12 +93,17 @@ export interface IndexOptions {
 export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOptions = {}): Promise<IndexSummary> {
   const started = performance.now();
   const root = resolve(repoPath);
-  const { info, commit, isIgnored } = repoInfo(root);
+  // 색인기에는 링크를 푼 경로를 줘요. 색인기 프로세스의 작업 폴더는 실제 경로라(macOS의 /var → /private/var),
+  // 링크 경로를 그대로 주면 색인기가 두 경로를 섞어 파일 경로를 잘못 낼 수 있어요. 답에 나오는 저장소 경로는 부른 그대로예요.
+  const { info, commit, isIgnored } = repoInfo(realpathSync(root));
   // 색인기를 돌리기 전에 잰 작업 트리 지문. 도는 사이에 파일이 바뀌면 다음 질문이 낡았다고 표시해요.
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);
   const present = LANGUAGES.filter((l) => l.precise?.applies(info) || (l.inferred && [...files].some((p) => l.inferred!.owns(p))));
-  if (present.length === 0) throw new Error(`색인할 언어를 찾지 못했어요: ${root}`);
+  const skippedFiles = countSkipped(files, (p) => LANGUAGES.some((l) => l.inferred?.owns(p)), repoView(info, files).read);
+  if (present.length === 0) {
+    throw new Error([`색인할 언어를 찾지 못했어요: ${root}`, describeSkipped(skippedFiles)].filter(Boolean).join('\n'));
+  }
 
   // 색인기 산출물은 저장소 밖 임시 폴더에 써서 저장소를 건드리지 않아요.
   const workDir = mkdtempSync(join(tmpdir(), 'code-atlas-'));
@@ -123,7 +131,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const store = GraphStore.open(dbPath);
   try {
     const graphStarted = performance.now();
-    const changes = store.applyFacts(facts, { repoRoot: root, commit, worktree, indexedAt: new Date().toISOString() });
+    const changes = store.applyFacts(facts, { repoRoot: root, commit, worktree, indexedAt: new Date().toISOString(), skippedFiles });
     const graphMs = performance.now() - graphStarted;
     return {
       repo: root,
@@ -132,6 +140,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
       adapters,
       fallbacks,
       ...store.counts(),
+      skippedFiles,
       languages: store.languages(),
       changes,
       dbBytes: statSync(dbPath).size,

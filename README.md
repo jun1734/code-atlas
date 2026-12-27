@@ -115,7 +115,7 @@ node src/cli.ts map --repo path/to/repo --out build/map.html  # 나올 파일을
 
 코드를 고친 뒤 같은 `index` 명령을 다시 돌려요. 색인기(scip-dart)는 저장소 전체를 다시 돌리지만, 그래프에는 사실이 달라진 파일만 반영해요(증분 반영). 고친 채로(커밋하지 않고) 색인해도 돼요. 그 뒤로 또 고치지 않았으면 답의 `index.stale`은 `false`예요.
 
-`index`는 요약을 JSON으로 내요. 파일 수(`files`), 이름 수(`symbols`), 관계 수(`relations`), 언어별 개수와 관계의 정밀/추정 비율(`languages.<언어>.precise`, `.inferred`), 이번에 반영한 파일 수(`changes`: `added`, `modified`, `removed`, `unchanged`), 걸린 시간(`ms`: 색인기 실행 `indexers`, 그래프 반영 `graph`, 전체 `total`)이 들어가요. 칸의 뜻은 [docs/architecture.md](docs/architecture.md#색인-요약-index-명령의-출력)에 있어요.
+`index`는 요약을 JSON으로 내요. 파일 수(`files`), 이름 수(`symbols`), 관계 수(`relations`), 언어별 개수와 관계의 정밀/추정 비율(`languages.<언어>.precise`, `.inferred`), 지원하지 않는 언어라 색인하지 않은 코드 파일(`skippedFiles`: 전체 `total`과 확장자별 `byExtension`, 모든 답의 `index.skippedFiles`에도 나와요), 이번에 반영한 파일 수(`changes`: `added`, `modified`, `removed`, `unchanged`), 걸린 시간(`ms`: 색인기 실행 `indexers`, 그래프 반영 `graph`, 전체 `total`)이 들어가요. 칸의 뜻은 [docs/architecture.md](docs/architecture.md#색인-요약-index-명령의-출력)에 있어요.
 
 색인 파일은 저장소 밖 `~/.code-atlas/<저장소이름>-<경로해시>.db`에 둬요. `--db`로 자리를 정하거나 `CODE_ATLAS_HOME`으로 폴더를 바꿔요.
 여러 저장소를 각각 색인해 두고 `--repo`로 골라 물어요. 색인이 없는 저장소를 물으면 색인하는 명령을 알려 줘요.
@@ -203,7 +203,7 @@ Python 예제(`test/fixtures/python_sample`, Dart와 섞인 `polyglot_sample`)�
 - 테스트 틀은 모든 도구 프로세스에 닫힌 곳(`127.0.0.1:9`)을 가리키는 `PUB_HOSTED_URL`과 HTTP 프록시(`HTTP_PROXY`, `HTTPS_PROXY`)를 줘요(`test/harness.ts`의 `CHILD_NETWORK_TRAP`). 자식이 pub이나 표준 HTTP 클라이언트로 패키지를 받으려 하면 연결이 거절돼 색인이 실패해요. 날 소켓까지는 막지 못해요.
 - scip-dart가 네트워크를 쓰지 않는다는 근거: 색인기는 `pub get`을 대신 돌리지 않고(위 "색인은 저장소를 바꾸지 않아요"), scip-dart는 이미 있는 `.dart_tool/package_config.json`이 가리키는 로컬 패키지 캐시의 소스를 Dart 분석기로 읽기만 해요(패키지를 받는 일은 `pub get`의 몫이에요). `dart pub global run`은 활성화해 둔 패키지를 로컬에서 돌려요. 위 덫을 단 채로 모든 테스트의 색인이 통과해요.
 
-CI(`.github/workflows/ci.yml`)는 Linux(ubuntu)와 Windows 양쪽에서 같은 검사를 돌려요.
+CI(`.github/workflows/ci.yml`)는 Linux(ubuntu), Windows, macOS 세 곳에서 같은 검사를 돌려요. 정답은 OS별로 나누지 않아요.
 
 hijo_app(커밋 7ba0197)의 check 답과 `map`이 그린 지도가 옛 코드 지도(hijo_app PR #188의 `scripts/code-map/build.mjs`, 지금은 지움)와 같은지는 따로 봐요(Flutter SDK 필요, 2분쯤). 저장소를 임시 폴더로 clone해서 쓰니 원래 저장소는 바뀌지 않아요. 옛 스크립트는 `HIJO_APP_REPO`의 기록(커밋 `47dbba6`)에서 꺼내 같은 사본에 돌려 비교해요. 다른 점 두 가지는 테스트에 이유와 함께 적혀 있어요(`test/hijo_app/hijo_app.verify.ts`): 리뷰 후보에 `test_flow.dart` 하나가 더 나오고, 테스트 열에서 barrel에만 들고 테스트가 이름을 쓰지 않는 파일(`hijo_pairs.dart`)이 "묶음 경유" 대신 "없음"이에요.
 
@@ -213,6 +213,9 @@ HIJO_APP_REPO=C:/hijo/hijo_app npm run verify:hijo
 
 ## 플랫폼 메모
 
+Linux, Windows, macOS에서 같은 답과 같은 심볼 열쇠를 내요. OS마다 다른 것은 어댑터에서 맞춰요.
+
+- **macOS(링크를 거친 경로)**: macOS의 임시 폴더처럼 `/var`가 `/private/var`로 가는 링크면 같은 저장소를 두 경로로 부를 수 있고, 프로세스의 작업 폴더는 늘 실제 경로예요. 그래서 색인 파일 자리는 링크를 푼 경로로 정하고, 색인기에도 그 경로를 줘요. 어느 경로로 색인하고 물어도 같은 색인이에요(다른 OS의 심볼릭 링크와 Windows의 junction도 같아요).
 - **Windows**: scip-dart 1.8.1은 같은 심볼을 OS마다 다르게 적어요. Linux는 ``lib/src/`a.dart`/add().``(경로 칸마다 기술자 하나), Windows는 `` `lib\src\a.dart`/add(). ``(경로 통째로 기술자 하나, 구분자 `\`)예요. 그대로 두면 같은 심볼의 열쇠가 OS마다 달라져서, Dart 어댑터가 Windows 꼴을 Linux 꼴로 바꿔요. CI의 Linux 잡이 처음에 이 차이를 잡았어요.
 - **경로 인자 함정**: scip-dart에 패키지 경로를 `./`로 주면 패키지 전체를 "중첩 패키지"로 보고 파일을 0개 색인해요(오류 없이 빈 색인). 어댑터는 항상 절대 경로를 줘요.
 - scip-dart 1.8.1이 색인 메타데이터에 적는 버전은 `1.7.0`이에요(그쪽 버전 상수가 갱신되지 않았어요). 동작과는 상관없어요.
@@ -222,7 +225,7 @@ HIJO_APP_REPO=C:/hijo/hijo_app npm run verify:hijo
 - **무료 오픈소스 부품만 써요.** 상용 개발에 쓸 수 있는 라이선스(MIT, BSD, Apache-2.0 등)만 들여요. 비상업 전용(PolyForm Noncommercial 등)이나 유료 부품, 네트워크로 코드를 내보내는 서비스는 쓰지 않아요. 새 부품을 들일 때 라이선스를 먼저 확인해요.
 - **GitNexus 코드는 복사하지 않아요.** GitNexus는 PolyForm Noncommercial이라 상용 개발에 쓸 수 없어요. 기능 아이디어만 참고해 다시 구현해요.
 - 지금 쓰는 부품: scip-dart(Apache-2.0, 별도 설치), scip-python 0.6.8(`@sourcegraph/scip-python`, MIT. Pyright의 갈래라 LICENSE.txt가 Pyright의 MIT예요. 딸린 패키지도 모두 MIT/ISC/BSD-3-Clause/Apache-2.0으로 확인. 2026-11-20 확인), scip-typescript(`@sourcegraph/scip-typescript` 0.6.2, Apache-2.0, npm 의존성. 2026-11-20 확인. 딸린 패키지 27개: typescript·@scip-code/scip·aria-query·axobject-query Apache-2.0, @bufbuild/protobuf Apache-2.0 AND BSD-3-Clause, 나머지 22개(svelte, svelte2tsx, commander, progress, acorn 등) MIT), web-tree-sitter(MIT, Tree-sitter의 WASM 파서, 추정 층), @repomix/tree-sitter-wasms(Unlicense, 미리 빌드한 문법 WASM. 그 안의 문법은 각자의 라이선스예요: tree-sitter-dart MIT(UserNobody14/tree-sitter-dart), tree-sitter-python MIT, tree-sitter-javascript·tree-sitter-typescript(JS/TS 추정 층) 모두 MIT. 2026-11-20 확인), riverpod(MIT, 테스트 예제 저장소의 의존성만), protobufjs(BSD-3-Clause), `@modelcontextprotocol/sdk`(MIT, 공식 MCP SDK. 딸린 패키지도 모두 MIT/ISC/BSD/Apache-2.0으로 확인), zod(MIT, MCP 입력 스키마), TypeScript(Apache-2.0, 개발용), @types/node(MIT, 개발용), Node 내장 `node:sqlite`·`node:test`.
-- 추정 층은 네이티브 빌드가 필요 없는 WASM 부품만 써요(`tree-sitter` npm 패키지는 node-gyp 빌드가 필요해서 쓰지 않았어요). Windows와 Linux CI에서 같은 파일이 돌아요. 원래의 `tree-sitter-wasms`(Unlicense)는 옛 tree-sitter-cli(0.20)로 빌드해 지금의 web-tree-sitter가 읽지 못해서, 같은 것을 새 CLI(0.26)로 다시 빌드한 갈래를 써요.
+- 추정 층은 네이티브 빌드가 필요 없는 WASM 부품만 써요(`tree-sitter` npm 패키지는 node-gyp 빌드가 필요해서 쓰지 않았어요). Linux, Windows, macOS CI에서 같은 파일이 돌아요. 원래의 `tree-sitter-wasms`(Unlicense)는 옛 tree-sitter-cli(0.20)로 빌드해 지금의 web-tree-sitter가 읽지 못해서, 같은 것을 새 CLI(0.26)로 다시 빌드한 갈래를 써요.
 - clusters의 Louvain 방법(Blondel 등 2008)은 라이브러리 없이 직접 구현했어요. 새로 들인 부품이 없어요. 알고리즘과 출처 논문은 [docs/architecture.md](docs/architecture.md#질의-clusters)에 있어요.
 - `proto/scip.proto`는 [scip-code/scip](https://github.com/scip-code/scip)(커밋 `be1d9f7`)에서 가져온 파일이에요. Apache-2.0이고 원문 라이선스는 `proto/LICENSE-scip`에 있어요.
 

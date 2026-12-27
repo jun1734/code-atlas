@@ -13,7 +13,8 @@
     "repo": "/abs/path/to/repo",
     "commit": "9f1c…",
     "indexedAt": "2026-11-19T10:00:00.000Z",
-    "stale": false
+    "stale": false,
+    "skippedFiles": { "total": 3, "byExtension": { ".java": 2, ".kt": 1 } }
   },
   "query": "withTax",
   "status": "found",
@@ -29,6 +30,7 @@
    - `commit`: 색인 기준 커밋. git 저장소가 아니면 `null`.
    - `indexedAt`: 색인한 때(ISO 8601).
    - `stale`: 색인 뒤로 바뀐 것이 있는지. HEAD가 `commit`과 다르거나 작업 트리가 색인할 때와 달라졌으면(`git status --porcelain`에 나오는 파일과 그 내용으로 비교) `true`, 그대로면 `false`, 알 수 없으면(git 저장소가 아님) `null`. `true`면 답을 그대로 믿지 말고 다시 색인해요.
+   - `skippedFiles`: 색인할 때 지원하지 않는 언어라 뺀 코드 파일. `total`은 전체 개수, `byExtension`은 확장자(점 포함, 소문자)별 개수예요. 빠진 파일이 없으면 `{ "total": 0, "byExtension": {} }`이에요. `total`이 0이 아니면 `not_found`나 "사용처 없음"을 그대로 믿지 말고 그 파일들을 문자열 검색으로 확인해요. 무엇을 세는지는 [구조 문서](architecture.md#빠진-파일)에 있어요. `index` 명령의 요약에도 같은 모양으로 나와요. 시험은 `test/skipped-files.test.ts`예요.
    - **봉투는 답을 만든 색인을 말해요.** 보통은 물은 저장소의 색인이에요. 답을 다른 색인으로 만든 질의는 그 색인을 말해요:
      - detect_changes `--head <커밋>`: `commit`은 head 커밋, `indexedAt`은 그 커밋 색인을 만든 때, `stale`은 `false`(커밋 색인은 커밋을 꺼내 색인한 것이라 작업 트리와 상관없이 낡지 않아요). `repo`는 물은 저장소예요.
      - detect_changes(작업 트리): 저장소 색인(낡았으면 먼저 다시 색인한 뒤)의 봉투예요.
@@ -48,7 +50,7 @@
    - `test/contract.test.ts`의 "답의 항목마다 정밀/추정과 출처가 붙는다"가 모든 질의의 답을 훑어 이 규칙과 예외를 봐요.
    - **문서 주석 안의 언급은 `doc: true`예요.** 문서의 링크(Dart `/// [withTax]`)는 코드의 사용처와 가려요. context의 사용처(`uses`)와 rename의 고칠 자리에는 `kind: "reference"`, `doc: true`로 나오고(코드의 사용처에는 `doc` 칸이 없어요), 의존을 보는 답(impact, detect_changes의 영향, trace, flows, clusters, check, context 파일 답의 `usedBy`)에는 나오지 않아요. 시험은 `test/doc-links.test.ts`예요.
 4. **모호하면 고르지 않아요.** 이름이 여럿에 맞으면 `status: "ambiguous"`와 후보 목록을 돌려줘요. 하나를 골라 그 `qualifiedName`이나 `key`로 다시 물어요.
-5. **저장소를 골라 물어요.** 저장소마다 따로 색인해요(색인 파일은 `~/.code-atlas/<저장소이름>-<경로해시>.db`, `CODE_ATLAS_HOME`으로 폴더를 바꿔요). 명령줄은 `--repo`(또는 `--db`), MCP는 도구 인자 `repo`로 골라요. MCP에서 `repo`가 없으면 서버를 띄운 저장소(`code-atlas mcp --repo`, 없으면 서버의 작업 폴더)예요.
+5. **저장소를 골라 물어요.** 저장소마다 따로 색인해요(색인 파일은 `~/.code-atlas/<저장소이름>-<경로해시>.db`, `CODE_ATLAS_HOME`으로 폴더를 바꿔요. 경로해시는 링크를 푼 실제 경로로 내서, 링크를 거쳐 불러도 같은 색인이에요). 명령줄은 `--repo`(또는 `--db`), MCP는 도구 인자 `repo`로 골라요. MCP에서 `repo`가 없으면 서버를 띄운 저장소(`code-atlas mcp --repo`, 없으면 서버의 작업 폴더)예요.
 6. **오류는 답이 아니에요.** 색인이 없거나, 인자가 틀렸거나, 색인의 스키마 버전이 다르면 답 대신 고칠 방법을 담은 메시지를 내요.
    - 색인이 없으면: 찾은 자리와, 그대로 붙여 돌릴 색인 명령(`node "<…>/src/cli.ts" index "<저장소>"`)을 알려 줘요.
    - 명령줄: stderr에 메시지, 종료 코드 1(명령이 없거나 모르는 명령이면 사용법과 함께 2), stdout은 비어요.
