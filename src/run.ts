@@ -16,10 +16,12 @@ function quote(arg: string): string {
   return /[\s&|<>^()%!]/.test(arg) ? `"${arg}"` : arg;
 }
 
-export function run(cmd: string, args: string[], cwd?: string): RunResult {
+/** env는 이 프로세스의 환경에 더해요. */
+export function run(cmd: string, args: string[], cwd?: string, env: Record<string, string> = {}): RunResult {
+  const options = { cwd, encoding: 'utf8' as const, env: { ...process.env, ...env } };
   const r = isWindows
-    ? spawnSync([cmd, ...args].map(quote).join(' '), { cwd, shell: true, encoding: 'utf8' })
-    : spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+    ? spawnSync([cmd, ...args].map(quote).join(' '), { ...options, shell: true })
+    : spawnSync(cmd, args, options);
   return {
     ok: r.status === 0 && !r.error,
     status: r.status,
@@ -29,8 +31,8 @@ export function run(cmd: string, args: string[], cwd?: string): RunResult {
 }
 
 /** 실패하면 명령과 stderr를 담아 던져요. */
-export function runOrThrow(cmd: string, args: string[], cwd?: string): string {
-  const r = run(cmd, args, cwd);
+export function runOrThrow(cmd: string, args: string[], cwd?: string, env?: Record<string, string>): string {
+  const r = run(cmd, args, cwd, env);
   if (!r.ok) throw new Error(`명령 실패(${r.status}): ${cmd} ${args.join(' ')}\n${r.stderr || r.stdout}`);
   return r.stdout;
 }

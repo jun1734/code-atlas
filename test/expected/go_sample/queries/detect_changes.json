@@ -1,0 +1,231 @@
+{
+  "changes": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "name": "WithTax",
+        "kind": "function",
+        "path": "shop/pricing.go",
+        "line": 4,
+        "change": "modified",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go",
+        "module": "shop",
+        "impact": {
+          "affected": 5,
+          "byDistance": {
+            "1": 3,
+            "2": 2
+          },
+          "moreBeyondDepth": false,
+          "tests": 2
+        }
+      }
+    ]
+  },
+  "affected": {
+    "total": 5,
+    "truncated": false,
+    "items": [
+      {
+        "name": "main",
+        "kind": "function",
+        "path": "cmd/shop/main.go",
+        "line": 9,
+        "distance": 1,
+        "module": "cmd",
+        "role": "app",
+        "uses": 0,
+        "hot": false,
+        "via": {
+          "name": "WithTax",
+          "relation": "read",
+          "at": {
+            "path": "cmd/shop/main.go",
+            "line": 15,
+            "column": 14
+          }
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "from": [
+          "WithTax"
+        ],
+        "changed": false
+      },
+      {
+        "name": "Cart.Total",
+        "kind": "method",
+        "path": "shop/cart.go",
+        "line": 33,
+        "distance": 1,
+        "module": "shop",
+        "role": "app",
+        "uses": 4,
+        "hot": false,
+        "via": {
+          "name": "WithTax",
+          "relation": "call",
+          "at": {
+            "path": "shop/cart.go",
+            "line": 36,
+            "column": 10
+          }
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "from": [
+          "WithTax"
+        ],
+        "changed": false
+      },
+      {
+        "name": "main",
+        "kind": "function",
+        "path": "shop/pricing_test.go",
+        "line": 9,
+        "distance": 1,
+        "module": "shop",
+        "role": "test",
+        "uses": 1,
+        "hot": false,
+        "via": {
+          "name": "WithTax",
+          "relation": "call",
+          "at": {
+            "path": "shop/pricing_test.go",
+            "line": 10,
+            "column": 10
+          }
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "from": [
+          "WithTax"
+        ],
+        "changed": false
+      },
+      {
+        "name": "TestPricing",
+        "kind": "function",
+        "path": "shop/pricing_test.go",
+        "line": 24,
+        "distance": 2,
+        "module": "shop",
+        "role": "test",
+        "uses": 0,
+        "hot": false,
+        "via": {
+          "name": "main",
+          "relation": "call",
+          "at": {
+            "path": "shop/pricing_test.go",
+            "line": 25,
+            "column": 2
+          }
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "from": [
+          "WithTax"
+        ],
+        "changed": false
+      },
+      {
+        "name": "TotalProvider",
+        "kind": "function",
+        "path": "shop/providers.go",
+        "line": 12,
+        "distance": 2,
+        "module": "shop",
+        "role": "app",
+        "uses": 1,
+        "hot": false,
+        "via": {
+          "name": "Cart.Total",
+          "relation": "call",
+          "at": {
+            "path": "shop/providers.go",
+            "line": 13,
+            "column": 25
+          }
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "from": [
+          "WithTax"
+        ],
+        "changed": false
+      }
+    ]
+  },
+  "modules": [
+    {
+      "module": "shop",
+      "changed": 1,
+      "affected": 4,
+      "tests": 2
+    },
+    {
+      "module": "cmd",
+      "changed": 0,
+      "affected": 1,
+      "tests": 0
+    }
+  ],
+  "tests": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "path": "shop/pricing_test.go",
+        "distance": 1,
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "structure": {
+    "cycles": {
+      "introduced": {
+        "total": 0,
+        "truncated": false,
+        "items": []
+      },
+      "existing": 0,
+      "resolved": 0
+    },
+    "violations": {
+      "introduced": {
+        "total": 0,
+        "truncated": false,
+        "items": []
+      },
+      "existing": 0,
+      "resolved": 0
+    }
+  },
+  "summary": {
+    "files": {
+      "added": 0,
+      "removed": 0,
+      "modified": 1,
+      "moved": 0
+    },
+    "names": {
+      "added": 0,
+      "removed": 0,
+      "modified": 1,
+      "moved": 0
+    },
+    "depth": 3,
+    "affected": 5,
+    "moreBeyondDepth": false,
+    "modules": 2,
+    "tests": 1,
+    "newCycles": 0,
+    "newViolations": 0
+  }
+}

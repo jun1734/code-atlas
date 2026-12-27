@@ -1,0 +1,9 @@
+{
+  "total": 5,
+  "byExtension": {
+    ".java": 2,
+    ".kt": 1,
+    ".rs": 1,
+    ".sh": 1
+  }
+}

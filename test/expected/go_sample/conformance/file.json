@@ -1,0 +1,104 @@
+{
+  "query": "shop/pricing.go",
+  "status": "found",
+  "file": {
+    "path": "shop/pricing.go",
+    "language": "go",
+    "role": "app"
+  },
+  "defines": {
+    "total": 3,
+    "truncated": false,
+    "items": [
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/WithTax().",
+        "name": "WithTax",
+        "qualifiedName": "WithTax",
+        "kind": "function",
+        "definition": {
+          "path": "shop/pricing.go",
+          "line": 4,
+          "column": 6
+        },
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/ShippingFee.",
+        "name": "ShippingFee",
+        "qualifiedName": "ShippingFee",
+        "kind": "constant",
+        "definition": {
+          "path": "shop/pricing.go",
+          "line": 9,
+          "column": 7
+        },
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/DiscountPercent.",
+        "name": "DiscountPercent",
+        "qualifiedName": "DiscountPercent",
+        "kind": "variable",
+        "definition": {
+          "path": "shop/pricing.go",
+          "line": 12,
+          "column": 5
+        },
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "imports": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "importedBy": {
+    "total": 2,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "role": "test",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "usedBy": {
+    "total": 3,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go",
+        "uses": 4
+      },
+      {
+        "path": "shop/cart.go",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go",
+        "uses": 3
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "role": "test",
+        "confidence": "precise",
+        "source": "scip-go",
+        "uses": 3
+      }
+    ]
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "query": null,
+  "config": null,
+  "depth": 10,
+  "length": 30,
+  "summary": {
+    "entries": 1,
+    "uncalled": 1,
+    "cycles": 0,
+    "configured": 0,
+    "unmatched": []
+  },
+  "flows": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "entry": {
+          "name": "main",
+          "kind": "function",
+          "path": "cmd/shop/main.go",
+          "line": 9,
+          "column": 6,
+          "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/cmd/shop`/main().",
+          "confidence": "precise",
+          "source": "scip-go"
+        },
+        "reasons": [
+          "uncalled"
+        ],
+        "size": 9,
+        "confidence": "precise",
+        "source": "scip-go",
+        "kindConfidence": "inferred",
+        "beyondDepth": false,
+        "steps": {
+          "total": 8,
+          "truncated": false,
+          "items": [
+            {
+              "name": "CartProvider",
+              "kind": "function",
+              "path": "shop/providers.go",
+              "line": 7,
+              "column": 6,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/CartProvider().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 13,
+                "column": 15
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "NewCart",
+              "kind": "function",
+              "path": "shop/cart.go",
+              "line": 23,
+              "column": 6,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/NewCart().",
+              "depth": 2,
+              "from": "CartProvider",
+              "relation": "call",
+              "at": {
+                "path": "shop/providers.go",
+                "line": 8,
+                "column": 9
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "Cart.Add",
+              "kind": "method",
+              "path": "shop/cart.go",
+              "line": 28,
+              "column": 16,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Cart#Add().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 14,
+                "column": 7
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "DiscountPercent",
+              "kind": "variable",
+              "path": "shop/pricing.go",
+              "line": 12,
+              "column": 5,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/DiscountPercent.",
+              "depth": 2,
+              "from": "Cart.Add",
+              "relation": "read",
+              "at": {
+                "path": "shop/cart.go",
+                "line": 29,
+                "column": 42
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "WithTax",
+              "kind": "function",
+              "path": "shop/pricing.go",
+              "line": 4,
+              "column": 6,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/WithTax().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 16,
+                "column": 30
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "Cart.Total",
+              "kind": "method",
+              "path": "shop/cart.go",
+              "line": 33,
+              "column": 16,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Cart#Total().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 17,
+                "column": 19
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "TotalProvider",
+              "kind": "function",
+              "path": "shop/providers.go",
+              "line": 12,
+              "column": 6,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/TotalProvider().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 17,
+                "column": 34
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            },
+            {
+              "name": "Labeled.Label",
+              "kind": "method",
+              "path": "shop/cart.go",
+              "line": 12,
+              "column": 16,
+              "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Labeled#Label().",
+              "depth": 1,
+              "from": "main",
+              "relation": "call",
+              "at": {
+                "path": "cmd/shop/main.go",
+                "line": 19,
+                "column": 19
+              },
+              "confidence": "precise",
+              "kindConfidence": "inferred",
+              "source": "scip-go"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

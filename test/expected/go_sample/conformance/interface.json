@@ -1,0 +1,48 @@
+{
+  "query": "Totaled",
+  "status": "found",
+  "symbol": {
+    "name": "Totaled",
+    "qualifiedName": "Totaled",
+    "kind": "interface",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 4,
+      "column": 6
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 2,
+    "truncated": false,
+    "items": [
+      {
+        "path": "shop/cart.go",
+        "line": 17,
+        "column": 6,
+        "role": "app",
+        "kind": "implements",
+        "kindConfidence": "precise",
+        "in": "Cart",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 42,
+        "column": 6,
+        "role": "app",
+        "kind": "implements",
+        "kindConfidence": "precise",
+        "in": "GiftCart",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 2,
+      "test": 0
+    }
+  }
+}

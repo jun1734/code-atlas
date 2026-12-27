@@ -44,10 +44,11 @@ export interface RenameSite {
 export interface RenameWarning {
   /**
    * `conflict`: 새 이름이 같은 범위의 다른 이름과 겹쳐요(같은 타입의 멤버, 같은 파일의 최상위 이름, 고칠 파일이 이미 쓰는 이름, 상속으로 이어진 타입의 멤버).
+   * `visibility`: 새 이름이 비공개라 지금 쓰는 다른 패키지에서 못 쓰게 돼요(Go의 대소문자).
    * `override`: 상속·구현으로 이어진 타입에 같은 이름의 멤버가 있어요. 함께 바꾸지 않으면 재정의 관계가 끊겨요.
    * `mismatch`: 색인이 알려 준 자리의 글이 옛 이름과 달라 계획에 넣지 않았어요(색인이 낡았거나 색인기의 범위가 다른 경우).
    */
-  kind: 'conflict' | 'override' | 'mismatch';
+  kind: 'conflict' | 'visibility' | 'override' | 'mismatch';
   message: string;
   /** 겹치거나 이어진 이름(바깥 타입을 붙인 이름). mismatch면 없음. */
   name?: string;
@@ -149,18 +150,25 @@ export async function rename(store: GraphStore, query: string, newName: string, 
     if (before && (before.confidence === 'precise' || site.confidence === 'inferred')) return;
     sites.set(id, { ...site, endColumn: site.column + oldName.length, oldText: oldName, newText: newName });
   };
+  // 같은 자리에 같은 이름으로 정의된 심볼: 타입을 품으면(Go embedding) 그 이름이 필드 이름이기도 해요.
+  const defs = store.definitions();
+  const defByKey = new Map(defs.map((d) => [d.key, d]));
+  const defAt = new Map(defs.map((d) => [placeKey(d.definition.path, d.definition.line, d.definition.column), d]));
+  // 순회하면서 targets에 더해요(품은 필드의 사용처도 함께 고쳐요).
   for (const t of targets) {
     const d = t.definition;
     add({ path: d.path, line: d.line, column: d.column, kind: 'definition', role: roleOf(d.path), confidence: t.confidence, source: t.source });
     for (const u of store.usesOf(t.key, Number.MAX_SAFE_INTEGER).items) {
+      const declared = defAt.get(placeKey(u.path, u.line, u.column));
+      // 정의의 이름 자리에 건 implements는 코드에 적힌 이름이 아니에요(Go의 암묵 구현). 고칠 것이 없어요.
+      if (declared && u.kind === 'implements') continue;
+      if (declared && u.kind === 'extends' && declared.name === oldName && !targets.some((x) => x.key === declared.key)) targets.push(declared);
       add({ path: u.path, line: u.line, column: u.column, kind: u.kind, role: u.role, ...(u.in ? { in: u.in } : {}), ...(u.doc ? { doc: true } : {}), confidence: u.confidence, source: u.source });
     }
   }
 
   // 2) 색인이 잇지 못한 자리: 정의를 품은 범위(멤버면 바깥 타입, 아니면 정의 자신) 안의 같은 이름 식별자.
   //    색인기가 하나로 합친 선언(이름 없는 생성자, getter와 짝인 setter)이 여기서 나와요.
-  const defs = store.definitions();
-  const defByKey = new Map(defs.map((d) => [d.key, d]));
   for (const t of targets) {
     for (const site of await unlinkedSites(store, t, defByKey.get(t.key)?.parentKey ?? null, oldName, linesOf, sites)) add(site);
   }
@@ -181,7 +189,23 @@ export async function rename(store: GraphStore, query: string, newName: string, 
       if (d.name === newName) warn('conflict', d, own ? `같은 타입에 ${newName}가 이미 있어요.` : `상속으로 이어진 타입에 ${newName}가 이미 있어요.`);
       else if (d.name === oldName && !own) warn('override', d, `상속으로 이어진 타입의 ${d.qualifiedName}는 바뀌지 않아요. 재정의 관계면 함께 바꿔요.`);
     }
-  } else {
+  }
+  // 이름의 모양이 공개를 정하는 언어(Go)는 최상위 이름이 패키지 안에서만 겹치고, 비공개로 바꾸면 패키지 밖에서 못 써요.
+  const def = targets[0]!;
+  const publicity = inferredForFile(def.definition.path)?.publicity;
+  const packageOf = (path: string) => publicity!.packageOf(path, linesOf(path).join('\n'));
+  if (publicity && publicity.isPublic(oldName) && !publicity.isPublic(newName)) {
+    const home = packageOf(def.definition.path);
+    const outside = [...editedFiles].filter((p) => packageOf(p) !== home).sort(compareText);
+    if (outside.length > 0) warn('visibility', def, `${newName}는 비공개라 다른 패키지(${outside.join(', ')})에서 쓸 수 없어요.`);
+  }
+  if (parentKey === null && publicity) {
+    const home = packageOf(def.definition.path);
+    for (const d of defs) {
+      if (targetKeys.has(d.key) || d.parentKey !== null || d.name !== newName || packageOf(d.definition.path) !== home) continue;
+      warn('conflict', d, `같은 패키지(${d.definition.path})에 ${newName}가 이미 있어요.`);
+    }
+  } else if (parentKey === null) {
     for (const d of defs) {
       if (targetKeys.has(d.key) || d.parentKey !== null || d.name !== newName) continue;
       if (editedFiles.has(d.definition.path)) {
@@ -199,7 +223,7 @@ export async function rename(store: GraphStore, query: string, newName: string, 
   const edits = all.filter((s) => s.confidence === 'precise');
   const inferred = all.filter((s) => s.confidence === 'inferred' && s.kind !== 'unlinked');
   const unlinked = all.filter((s) => s.kind === 'unlinked');
-  const kindOrder = { conflict: 0, override: 1, mismatch: 2 } as const;
+  const kindOrder = { conflict: 0, visibility: 1, override: 2, mismatch: 3 } as const;
   warnings.sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || compareText(a.path, b.path) || a.line - b.line || a.column - b.column);
   return {
     query,
@@ -301,7 +325,7 @@ export const renameQuery: QueryDef = {
   description:
     '이름(심볼) 하나를 새 이름으로 바꿀 때 고칠 자리(파일, 줄, 열) 전부를 계획으로 돌려줘요. 파일은 고치지 않아요: 계획대로 고치는 것은 부르는 쪽이에요. ' +
     '정밀 색인기가 알려 준 자리는 edits, 추정 층이 이름으로 이은 자리는 inferred, 색인이 잇지 못해 구문으로만 찾은 같은 이름 식별자는 unlinked에 따로 나오니 inferred와 unlinked는 확인하고 고쳐요. ' +
-    '새 이름이 같은 범위의 다른 이름과 겹치거나(conflict) 상속으로 이어진 같은 이름 멤버가 있으면(override) warnings에 나와요. ' +
+    '새 이름이 같은 범위의 다른 이름과 겹치거나(conflict) 비공개가 되어 다른 패키지에서 못 쓰게 되거나(visibility, Go) 상속으로 이어진 같은 이름 멤버가 있으면(override) warnings에 나와요. ' +
     '같은 이름이 여럿이면 하나를 고르지 않고 후보(candidates)를 돌려주니, 후보의 qualifiedName이나 key로 다시 물어요.',
   params: [
     {

@@ -6,6 +6,7 @@ import { compareText, cut, DEFAULT_LIMIT, type InnerList, type Page, type Source
 import type { SymbolKind } from '../facts.ts';
 import type { GraphStore, Location } from '../graph/store.ts';
 import { ancestry } from '../graph/traverse.ts';
+import { inferredForFile } from '../languages.ts';
 import { globToRegExp, type ModuleOf, nameGlobToRegExp, repoModules } from '../modules.ts';
 import type { QueryDef } from '../queries.ts';
 import { CONFIG_PARAM, readAllowlist } from '../repo-config.ts';
@@ -275,6 +276,11 @@ export function check(store: GraphStore, limit: number, configPath?: string, roo
   }
   const isPrivate = nameGlobToRegExp(config.unused.private);
   const ignore = new Set(config.unused.ignore);
+  // 이름의 모양으로 공개를 가리는 언어의 비공개 이름과, 도구가 이름을 보고 부르는 진입점은 그 언어의 규칙이 가려요.
+  const reportableAsUnused = (d: (typeof definitions)[number]) => {
+    const rules = inferredForFile(d.definition.path);
+    return (rules?.publicity?.isPublic(d.name) ?? true) && !rules?.isEntryPoint?.(d.name, d.definition.path);
+  };
   const unused = definitions.filter(
     (d) =>
       d.parentKey === null &&
@@ -282,7 +288,8 @@ export function check(store: GraphStore, limit: number, configPath?: string, roo
       inScope.has(d.definition.path) &&
       !isPrivate.test(d.name) &&
       !ignore.has(d.name) &&
-      !used.has(d.key),
+      !used.has(d.key) &&
+      reportableAsUnused(d),
   );
 
   return {

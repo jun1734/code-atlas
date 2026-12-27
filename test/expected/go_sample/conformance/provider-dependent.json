@@ -1,0 +1,37 @@
+{
+  "query": "TotalProvider",
+  "status": "found",
+  "symbol": {
+    "name": "TotalProvider",
+    "qualifiedName": "TotalProvider",
+    "kind": "function",
+    "definition": {
+      "path": "shop/providers.go",
+      "line": 12,
+      "column": 6
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 17,
+        "column": 34,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 1,
+      "test": 0
+    }
+  }
+}

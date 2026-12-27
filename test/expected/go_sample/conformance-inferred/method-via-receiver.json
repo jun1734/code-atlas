@@ -1,0 +1,25 @@
+{
+  "query": "Cart.Total",
+  "status": "found",
+  "symbol": {
+    "name": "Total",
+    "qualifiedName": "Cart.Total",
+    "kind": "method",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 33,
+      "column": 16
+    },
+    "confidence": "inferred",
+    "source": "tree-sitter-go"
+  },
+  "uses": {
+    "total": 0,
+    "truncated": false,
+    "items": [],
+    "byRole": {
+      "app": 0,
+      "test": 0
+    }
+  }
+}

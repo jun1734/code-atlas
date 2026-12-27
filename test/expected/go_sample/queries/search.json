@@ -1,0 +1,74 @@
+{
+  "query": "Total",
+  "filters": {},
+  "results": {
+    "total": 4,
+    "truncated": false,
+    "items": [
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Cart#Total().",
+        "name": "Total",
+        "qualifiedName": "Cart.Total",
+        "kind": "method",
+        "definition": {
+          "path": "shop/cart.go",
+          "line": 33,
+          "column": 16
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "language": "go",
+        "role": "app",
+        "uses": 4
+      },
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Totaled#",
+        "name": "Totaled",
+        "qualifiedName": "Totaled",
+        "kind": "interface",
+        "definition": {
+          "path": "shop/cart.go",
+          "line": 4,
+          "column": 6
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "language": "go",
+        "role": "app",
+        "uses": 2
+      },
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/TotalProvider().",
+        "name": "TotalProvider",
+        "qualifiedName": "TotalProvider",
+        "kind": "function",
+        "definition": {
+          "path": "shop/providers.go",
+          "line": 12,
+          "column": 6
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "language": "go",
+        "role": "app",
+        "uses": 1
+      },
+      {
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Totaled#Total.",
+        "name": "Total",
+        "qualifiedName": "Totaled.Total",
+        "kind": "method",
+        "definition": {
+          "path": "shop/cart.go",
+          "line": 5,
+          "column": 2
+        },
+        "confidence": "precise",
+        "source": "scip-go",
+        "language": "go",
+        "role": "app",
+        "uses": 0
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 // 저장소마다 색인 파일 자리를 정하고 열어요. 명령줄과 MCP 서버가 같이 써요.
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,9 +17,22 @@ export class UserError extends Error {}
 
 const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
 
-/** 저장소 경로마다 저장소 밖에 색인 파일 자리를 하나씩 정해요. */
+/**
+ * 링크를 푼 실제 경로. 없는 경로는 그대로 둬요.
+ * macOS의 /var → /private/var처럼 같은 폴더를 두 경로로 부를 수 있고, 작업 폴더(process.cwd)는 늘 실제 경로예요.
+ * Windows가 아니면 native를 써서 대소문자를 가리지 않는 파일 시스템(macOS)의 표기도 맞춰 보려 해요.
+ */
+export function realPath(path: string): string {
+  try {
+    return process.platform === 'win32' ? realpathSync(path) : realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
+/** 저장소(실제 경로)마다 저장소 밖에 색인 파일 자리를 하나씩 정해요. */
 export function defaultDb(repo: string): string {
-  const abs = resolve(repo);
+  const abs = realPath(resolve(repo));
   // Windows 경로는 대소문자를 가리지 않아서 소문자로 맞춰요.
   const id = process.platform === 'win32' ? abs.toLowerCase() : abs;
   const hash = createHash('sha1').update(id).digest('hex').slice(0, 8);

@@ -1,0 +1,42 @@
+{
+  "query": "shop/doc.go",
+  "status": "found",
+  "file": {
+    "path": "shop/doc.go",
+    "language": "go",
+    "role": "app"
+  },
+  "defines": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "imports": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "importedBy": {
+    "total": 2,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "role": "test",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "usedBy": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  }
+}

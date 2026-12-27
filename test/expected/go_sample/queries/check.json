@@ -1,0 +1,95 @@
+{
+  "config": null,
+  "summary": {
+    "files": 6,
+    "modules": 2,
+    "cycles": 0,
+    "backwardImports": 0,
+    "allowed": 0,
+    "new": 0,
+    "minimal": true,
+    "reviewCandidates": 4,
+    "unusedPublicNames": 1
+  },
+  "cycles": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "modules": [
+    {
+      "name": "cmd",
+      "layer": 1,
+      "files": 1
+    },
+    {
+      "name": "shop",
+      "layer": 0,
+      "files": 5
+    }
+  ],
+  "backwardImports": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "reviewCandidates": {
+    "total": 4,
+    "truncated": false,
+    "items": [
+      {
+        "target": "shop/cart.go",
+        "module": "shop",
+        "from": [
+          "cmd/shop/main.go"
+        ],
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "target": "shop/doc.go",
+        "module": "shop",
+        "from": [
+          "cmd/shop/main.go"
+        ],
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "target": "shop/pricing.go",
+        "module": "shop",
+        "from": [
+          "cmd/shop/main.go"
+        ],
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "target": "shop/providers.go",
+        "module": "shop",
+        "from": [
+          "cmd/shop/main.go"
+        ],
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "unusedPublicNames": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "name": "Totaled",
+        "kind": "interface",
+        "definition": {
+          "path": "shop/cart.go",
+          "line": 4,
+          "column": 6
+        },
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  }
+}

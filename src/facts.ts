@@ -112,6 +112,11 @@ export interface RelationFact {
    * 쓰이지 않는 이름 검사(check)는 셈하지 않아요. 사용처 목록(context)과 이름 바꾸기(rename)에는 표시와 함께 나와요. 종류는 `reference`예요.
    */
   doc?: boolean;
+  /**
+   * 대상을 선언하는 일의 한 부분이라 그 이름을 쓰는 것이 아니면 true(Go: 메서드의 수신자 타입, 문장 없이 이뤄지는 인터페이스 구현).
+   * 쓰이지 않는 이름 검사(check)만 셈하지 않아요. 다른 질의에는 보통의 관계예요.
+   */
+  declaring?: boolean;
 }
 
 export interface Facts {
@@ -193,6 +198,18 @@ export interface LanguageAdapter {
    * 어느 쪽이든 색인기(src/indexer.ts)는 그 언어를 추정 층으로 색인하고 멈추지 않아요.
    */
   index(repo: RepoInfo, workDir: string): Promise<Facts>;
+}
+
+/**
+ * 저장소 쪽 준비(의존성 받기 등)가 모자라 정밀 색인을 다 하지 못했을 때 어댑터가 던져요. message에 할 일을 다 적어요.
+ * facts는 그래도 정밀로 색인한 부분이에요(하나도 없으면 null). 색인기는 남은 파일을 추정 층으로 메워요.
+ */
+export class SetupNeeded extends Error {
+  readonly facts: Facts | null;
+  constructor(message: string, facts: Facts | null) {
+    super(message);
+    this.facts = facts;
+  }
 }
 
 /** 정밀 색인기가 설치되어 있지 않아요. message에는 무엇이 없는지, install에는 설치 명령이 있어요. */

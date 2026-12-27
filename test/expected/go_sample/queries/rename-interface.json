@@ -1,0 +1,61 @@
+{
+  "query": "Totaled",
+  "newName": "Summed",
+  "status": "found",
+  "oldName": "Totaled",
+  "targets": [
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Totaled#",
+      "name": "Totaled",
+      "qualifiedName": "Totaled",
+      "kind": "interface",
+      "definition": {
+        "path": "shop/cart.go",
+        "line": 4,
+        "column": 6
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    }
+  ],
+  "edits": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "path": "shop/cart.go",
+        "line": 4,
+        "column": 6,
+        "kind": "definition",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 13,
+        "oldText": "Totaled",
+        "newText": "Summed"
+      }
+    ]
+  },
+  "inferred": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "unlinked": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "warnings": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "summary": {
+    "files": 1,
+    "edits": 1,
+    "inferred": 0,
+    "unlinked": 0,
+    "warnings": 0
+  }
+}

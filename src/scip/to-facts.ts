@@ -15,11 +15,24 @@ const ROLE_IMPORT = 0x2;
 const ROLE_WRITE = 0x4;
 const ROLE_READ = 0x8;
 
+// 범위는 옛 칸(range)이나 새 칸(single_line_*, multi_line_*)으로 와요. scip-go 0.2.10은 새 칸만 채워요. 0인 값은 빠져 있어요.
+interface ScipTypedRange {
+  line?: number;
+  startLine?: number;
+  startCharacter?: number;
+  endLine?: number;
+  endCharacter?: number;
+}
+
 interface ScipOccurrence {
   range?: number[];
+  singleLineRange?: ScipTypedRange;
+  multiLineRange?: ScipTypedRange;
   symbol?: string;
   symbolRoles?: number;
   enclosingRange?: number[];
+  singleLineEnclosingRange?: ScipTypedRange;
+  multiLineEnclosingRange?: ScipTypedRange;
 }
 
 interface ScipSymbolInformation {
@@ -45,6 +58,13 @@ export interface ScipToFactsOptions {
   pathPrefix: string;
   /** 색인기가 낸 문자열(경로, 심볼)을 OS와 무관하게 고쳐요. */
   normalize?: (s: string) => string;
+  /**
+   * 파일·폴더(namespace) 심볼의 정의를 파일로 볼지(기본 true: 그 심볼을 쓰는 곳은 파일→파일 import예요).
+   * Go의 namespace는 파일 여러 개로 된 패키지라 false로 두고, 쓰는 곳을 심볼 관계로 받아 어댑터가 풀어요.
+   */
+  namespacesAreFiles?: boolean;
+  /** 색인기가 낸 문서(pathPrefix를 붙이기 전, normalize한 상대 경로)를 넣을지. 없으면 전부 넣어요. */
+  includeDocument?: (relativePath: string) => boolean;
 }
 
 /** SCIP의 range([줄, 시작열, 끝열] 또는 [시작줄, 시작열, 끝줄, 끝열])를 Range로. */
@@ -53,6 +73,20 @@ function toRange(r: number[] | undefined): Range | undefined {
   if (r.length === 3) return { startLine: r[0]!, startColumn: r[1]!, endLine: r[0]!, endColumn: r[2]! };
   return { startLine: r[0]!, startColumn: r[1]!, endLine: r[2]!, endColumn: r[3]! };
 }
+
+/** 옛 칸이 있으면 그것을, 없으면 새 칸을 읽어요. */
+function rangeFrom(legacy: number[] | undefined, single: ScipTypedRange | undefined, multi: ScipTypedRange | undefined): Range | undefined {
+  if (single) {
+    const line = single.line ?? 0;
+    return { startLine: line, startColumn: single.startCharacter ?? 0, endLine: line, endColumn: single.endCharacter ?? 0 };
+  }
+  if (multi) {
+    return { startLine: multi.startLine ?? 0, startColumn: multi.startCharacter ?? 0, endLine: multi.endLine ?? 0, endColumn: multi.endCharacter ?? 0 };
+  }
+  return toRange(legacy);
+}
+
+const rangeOfOccurrence = (o: ScipOccurrence) => rangeFrom(o.range, o.singleLineRange, o.multiLineRange);
 
 function contains(outer: Range, inner: Range): boolean {
   const startsAfter =
@@ -81,6 +115,8 @@ const KINDS: Record<string, SymbolKind> = {
   Method: 'method',
   StaticMethod: 'method',
   Constructor: 'constructor',
+  MethodSpecification: 'method',
+  Struct: 'class',
   Getter: 'getter',
   Setter: 'setter',
   Field: 'field',
@@ -122,7 +158,9 @@ export function scipToFacts(scipFile: string, opts: ScipToFactsOptions): Facts {
 
   const withPrefix = (p: string) => (opts.pathPrefix ? `${opts.pathPrefix}/${p}` : p);
   const facts: Facts = emptyFacts();
-  const docs = (decoded.documents ?? []).map((d) => ({ ...d, path: withPrefix(norm(d.relativePath ?? '')) }));
+  const docs = (decoded.documents ?? [])
+    .filter((d) => opts.includeDocument?.(norm(d.relativePath ?? '')) ?? true)
+    .map((d) => ({ ...d, path: withPrefix(norm(d.relativePath ?? '')) }));
 
   // 1) 파일과 정의. 정의는 occurrence의 Definition 역할로 찾아요.
   const fileKeys = new Map<string, string>(); // 파일 심볼 → 경로
@@ -140,11 +178,11 @@ export function scipToFacts(scipFile: string, opts: ScipToFactsOptions): Facts {
       if (parsed.local) continue;
       const last = parsed.descriptors.at(-1);
       if (last?.suffix === 'namespace') {
-        fileKeys.set(key, doc.path);
+        if (opts.namespacesAreFiles ?? true) fileKeys.set(key, doc.path);
         continue;
       }
       const names = symbolNames(parsed);
-      const range = toRange(occ.range);
+      const range = rangeOfOccurrence(occ);
       if (!names || !range) continue;
       const info = infos.get(key);
       const parentKey = info?.enclosingSymbol ? norm(info.enclosingSymbol) : parentFromDescriptors(key, parsed);
@@ -160,7 +198,7 @@ export function scipToFacts(scipFile: string, opts: ScipToFactsOptions): Facts {
         kind: kindOf(info, last?.suffix),
         path: doc.path,
         range,
-        enclosingRange: toRange(occ.enclosingRange),
+        enclosingRange: rangeFrom(occ.enclosingRange, occ.singleLineEnclosingRange, occ.multiLineEnclosingRange),
         parentKey,
         ...(supertypes.length > 0 ? { supertypes } : {}),
         confidence: 'precise',
@@ -179,7 +217,7 @@ export function scipToFacts(scipFile: string, opts: ScipToFactsOptions): Facts {
       if (!occ.symbol || roles & ROLE_DEFINITION) continue;
       const key = norm(occ.symbol);
       if (parseSymbol(key).local) continue;
-      const range = toRange(occ.range);
+      const range = rangeOfOccurrence(occ);
       if (!range) continue;
       const enclosing = defs
         .filter((d) => contains(d.enclosingRange!, range))

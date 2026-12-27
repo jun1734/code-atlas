@@ -1,0 +1,125 @@
+{
+  "query": "Cart.Total",
+  "newName": "Sum",
+  "status": "found",
+  "oldName": "Total",
+  "targets": [
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Cart#Total().",
+      "name": "Total",
+      "qualifiedName": "Cart.Total",
+      "kind": "method",
+      "definition": {
+        "path": "shop/cart.go",
+        "line": 33,
+        "column": 16
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    }
+  ],
+  "edits": {
+    "total": 5,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 17,
+        "column": 19,
+        "kind": "call",
+        "role": "app",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 24,
+        "oldText": "Total",
+        "newText": "Sum"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 33,
+        "column": 16,
+        "kind": "definition",
+        "role": "app",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 21,
+        "oldText": "Total",
+        "newText": "Sum"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 15,
+        "column": 35,
+        "kind": "call",
+        "role": "test",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 40,
+        "oldText": "Total",
+        "newText": "Sum"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 19,
+        "column": 10,
+        "kind": "call",
+        "role": "test",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 15,
+        "oldText": "Total",
+        "newText": "Sum"
+      },
+      {
+        "path": "shop/providers.go",
+        "line": 13,
+        "column": 25,
+        "kind": "call",
+        "role": "app",
+        "in": "TotalProvider",
+        "confidence": "precise",
+        "source": "scip-go",
+        "endColumn": 30,
+        "oldText": "Total",
+        "newText": "Sum"
+      }
+    ]
+  },
+  "inferred": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "unlinked": {
+    "total": 0,
+    "truncated": false,
+    "items": []
+  },
+  "warnings": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "kind": "override",
+        "message": "상속으로 이어진 타입의 Totaled.Total는 바뀌지 않아요. 재정의 관계면 함께 바꿔요.",
+        "name": "Totaled.Total",
+        "path": "shop/cart.go",
+        "line": 5,
+        "column": 2,
+        "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Totaled#Total.",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ]
+  },
+  "summary": {
+    "files": 4,
+    "edits": 5,
+    "inferred": 0,
+    "unlinked": 0,
+    "warnings": 1
+  }
+}

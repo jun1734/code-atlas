@@ -6,8 +6,9 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Confidence, Facts, FileRole, RelationFact, RelationKind, SymbolFact, SymbolKind } from '../facts.ts';
+import type { SkippedFiles } from '../skipped.ts';
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '7';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -52,12 +53,16 @@ CREATE TABLE IF NOT EXISTS relations (
   confidence TEXT NOT NULL,
   kind_confidence TEXT NOT NULL,
   doc INTEGER NOT NULL DEFAULT 0,
+  declaring INTEGER NOT NULL DEFAULT 0,
   source TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS relations_to_symbol ON relations(to_symbol_key);
 CREATE INDEX IF NOT EXISTS relations_to_path ON relations(to_path);
 CREATE INDEX IF NOT EXISTS relations_from_file ON relations(from_file_id);
 `;
+
+/** 스키마 버전이 다른 옛 색인을 읽으려 할 때. 다시 색인하면 돼요(map은 알아서 다시 색인해요). */
+export class OutdatedIndex extends Error {}
 
 export interface IndexMeta {
   repoRoot: string;
@@ -66,6 +71,8 @@ export interface IndexMeta {
   /** 색인할 때 작업 트리에서 커밋과 달랐던 파일들의 지문(src/freshness.ts). git 저장소가 아니면 null. */
   worktree: string | null;
   indexedAt: string;
+  /** 지원하지 않는 언어라 색인하지 않은 코드 파일(src/skipped.ts). */
+  skippedFiles: SkippedFiles;
 }
 
 /** 한 번 넣을 때 파일 단위로 무엇이 바뀌었는지. */
@@ -197,14 +204,14 @@ export class GraphStore {
     return new GraphStore(db);
   }
 
-  /** 이미 있는 색인 파일만 열어요. 파일이 없으면 null, 스키마 버전이 다르면 다시 색인하라는 오류를 던져요. */
+  /** 이미 있는 색인 파일만 열어요. 파일이 없으면 null, 스키마 버전이 다르면 다시 색인하라는 OutdatedIndex를 던져요. */
   static openExisting(path: string): GraphStore | null {
     if (!existsSync(path)) return null;
     const db = new DatabaseSync(path, { readOnly: true });
     const row = db.prepare(`SELECT value FROM meta WHERE key = 'schema'`).get() as { value: string } | undefined;
     if (row?.value !== SCHEMA_VERSION) {
       db.close();
-      throw new Error(
+      throw new OutdatedIndex(
         `색인의 스키마 버전(${row?.value ?? '없음'})이 이 도구(${SCHEMA_VERSION})와 달라요. code-atlas index 로 다시 색인해요: ${path}`,
       );
     }
@@ -238,6 +245,7 @@ export class GraphStore {
       if (meta.commit) putMeta.run('commit', meta.commit);
       if (meta.worktree) putMeta.run('worktree', meta.worktree);
       putMeta.run('indexedAt', meta.indexedAt);
+      putMeta.run('skippedFiles', JSON.stringify(meta.skippedFiles));
 
       const dropSymbols = db.prepare('DELETE FROM symbols WHERE file_id = ?');
       const dropRelations = db.prepare('DELETE FROM relations WHERE from_file_id = ?');
@@ -258,8 +266,8 @@ export class GraphStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const putRelation = db.prepare(
-        `INSERT INTO relations(kind, from_file_id, from_symbol_key, line, col, end_line, end_col, to_symbol_key, to_path, confidence, kind_confidence, doc, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO relations(kind, from_file_id, from_symbol_key, line, col, end_line, end_col, to_symbol_key, to_path, confidence, kind_confidence, doc, declaring, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       // 새로 생겼거나 사실이 달라진 파일. 경로 순으로 넣어 같은 사실이면 같은 그래프가 되게 해요.
       for (const [path, part] of [...byFile].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -312,6 +320,7 @@ export class GraphStore {
             r.confidence,
             r.kindConfidence,
             r.doc ? 1 : 0,
+            r.declaring ? 1 : 0,
             r.source,
           );
         }
@@ -332,6 +341,7 @@ export class GraphStore {
       commit: m.get('commit') ?? null,
       worktree: m.get('worktree') ?? null,
       indexedAt: m.get('indexedAt') ?? '',
+      skippedFiles: JSON.parse(m.get('skippedFiles')!) as SkippedFiles,
     };
   }
 
@@ -619,10 +629,10 @@ export class GraphStore {
     return owners;
   }
 
-  /** 코드의 사용처(어느 종류의 관계든, 문서 주석 안의 언급은 빼요)가 하나라도 있는 심볼의 열쇠. */
+  /** 코드의 사용처(어느 종류의 관계든, 문서 주석 안의 언급과 선언의 한 부분(declaring)은 빼요)가 하나라도 있는 심볼의 열쇠. */
   referencedKeys(): Set<string> {
     const rows = this.db
-      .prepare('SELECT DISTINCT to_symbol_key AS key FROM relations WHERE to_symbol_key IS NOT NULL AND doc = 0')
+      .prepare('SELECT DISTINCT to_symbol_key AS key FROM relations WHERE to_symbol_key IS NOT NULL AND doc = 0 AND declaring = 0')
       .all() as { key: string }[];
     return new Set(rows.map((r) => r.key));
   }

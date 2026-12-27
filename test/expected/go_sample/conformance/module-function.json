@@ -1,0 +1,70 @@
+{
+  "query": "WithTax",
+  "status": "found",
+  "symbol": {
+    "name": "WithTax",
+    "qualifiedName": "WithTax",
+    "kind": "function",
+    "definition": {
+      "path": "shop/pricing.go",
+      "line": 4,
+      "column": 6
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 4,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 15,
+        "column": 14,
+        "role": "app",
+        "kind": "read",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "cmd/shop/main.go",
+        "line": 16,
+        "column": 30,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 36,
+        "column": 10,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "Cart.Total",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 10,
+        "column": 10,
+        "role": "test",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 3,
+      "test": 1
+    }
+  }
+}

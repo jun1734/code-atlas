@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +28,12 @@ jobs:
           sdk: 3.13.7
       - name: scip-dart 설치
         run: dart pub global activate scip_dart 1.8.1
+      - uses: actions/setup-go@v5
+        with:
+          # scip-go 0.2.10을 시험한 Go예요. 뿌리에 go.sum이 없어서 모듈 캐시는 두지 않아요.
+          go-version: 1.27.5
+          cache: false
+      - name: scip-go 설치
+        run: go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10
       - run: npm ci
       - run: npm run check
