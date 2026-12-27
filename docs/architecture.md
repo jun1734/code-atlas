@@ -172,7 +172,7 @@ SCIP에서 옮기는 규칙(`src/scip/to-facts.ts`):
 
 ### Go 어댑터 (scip-go)
 
-`src/adapters/go.ts``go.ts`(색인기 실행), `go-refine.ts`(다듬기), `go-syntax.ts`(tree-sitter-go로 읽기), 관례는 `go-conventions.ts`. 추정 규칙은 `src/inferred/go.ts`예요(아래 "Go 규칙").
+`src/adapters/go.ts`(색인기 실행), `go-refine.ts`(다듬기), `go-syntax.ts`(tree-sitter-go로 읽기), 관례는 `go-conventions.ts`. 추정 규칙은 `src/inferred/go.ts`예요(아래 "Go 규칙").
 
 - **색인기**: scip-go 0.2.10(Apache-2.0). code-atlas에 묶지 않고 `go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10`로 설치해요. 없으면 `IndexerMissing`이에요.
 - **모듈마다**: `go.mod`가 있는 폴더(`vendor`, `testdata`, `.`·`_`로 시작하는 폴더 제외)에서 한 번씩 돌려요. `--module-version 0`으로 고정해요(주지 않으면 git 커밋이 들어가 커밋마다 열쇠가 바뀌어요). 열쇠는 `scip-go gomod <모듈> 0 \`<패키지>\`/<이름>`이라 OS와 무관해요.
