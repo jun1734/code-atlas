@@ -379,8 +379,8 @@ function qualifiers(f: ParsedFile, parsed: Map<string, ParsedFile>): Map<string,
   const out = new Map<string, string[]>();
   for (const { syntax, targets } of f.imports) {
     if (!syntax.qualified) continue;
-    // 별칭이 없는 저장소 밖 패키지는 경로의 끝 칸(`/v2` 같은 판 번호 칸은 건너뛰어요)을 이름으로 봐요.
-    const written = syntax.spec.split('/').filter((p) => !/^v\d+$/.test(p)).at(-1)!;
+    // 별칭이 없는 저장소 밖 패키지는 경로의 끝 칸(`/v2`, `.v3` 같은 판 번호는 빼요)을 이름으로 봐요.
+    const written = syntax.spec.split('/').filter((p) => !/^v\d+$/.test(p)).at(-1)!.replace(/\.v\d+$/, '');
     const name = syntax.qualified.name ?? (targets[0] ? parsed.get(targets[0])!.syntax.namespace : undefined) ?? written;
     out.set(name, targets);
   }
