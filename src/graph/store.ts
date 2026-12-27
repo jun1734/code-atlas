@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Confidence, Facts, FileRole, RelationFact, RelationKind, SymbolFact, SymbolKind } from '../facts.ts';
 import type { SkippedFiles } from '../skipped.ts';
 
-const SCHEMA_VERSION = '6';
+const SCHEMA_VERSION = '7';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS relations (
   confidence TEXT NOT NULL,
   kind_confidence TEXT NOT NULL,
   doc INTEGER NOT NULL DEFAULT 0,
+  declaring INTEGER NOT NULL DEFAULT 0,
   source TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS relations_to_symbol ON relations(to_symbol_key);
@@ -262,8 +263,8 @@ export class GraphStore {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       const putRelation = db.prepare(
-        `INSERT INTO relations(kind, from_file_id, from_symbol_key, line, col, end_line, end_col, to_symbol_key, to_path, confidence, kind_confidence, doc, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO relations(kind, from_file_id, from_symbol_key, line, col, end_line, end_col, to_symbol_key, to_path, confidence, kind_confidence, doc, declaring, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       // 새로 생겼거나 사실이 달라진 파일. 경로 순으로 넣어 같은 사실이면 같은 그래프가 되게 해요.
       for (const [path, part] of [...byFile].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -316,6 +317,7 @@ export class GraphStore {
             r.confidence,
             r.kindConfidence,
             r.doc ? 1 : 0,
+            r.declaring ? 1 : 0,
             r.source,
           );
         }
@@ -624,10 +626,10 @@ export class GraphStore {
     return owners;
   }
 
-  /** 코드의 사용처(어느 종류의 관계든, 문서 주석 안의 언급은 빼요)가 하나라도 있는 심볼의 열쇠. */
+  /** 코드의 사용처(어느 종류의 관계든, 문서 주석 안의 언급과 선언의 한 부분(declaring)은 빼요)가 하나라도 있는 심볼의 열쇠. */
   referencedKeys(): Set<string> {
     const rows = this.db
-      .prepare('SELECT DISTINCT to_symbol_key AS key FROM relations WHERE to_symbol_key IS NOT NULL AND doc = 0')
+      .prepare('SELECT DISTINCT to_symbol_key AS key FROM relations WHERE to_symbol_key IS NOT NULL AND doc = 0 AND declaring = 0')
       .all() as { key: string }[];
     return new Set(rows.map((r) => r.key));
   }

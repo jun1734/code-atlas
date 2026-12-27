@@ -8,6 +8,8 @@ export interface GoSyntax {
   kindAt: Map<string, RelationKind>;
   /** struct·interface가 타입을 품는 자리의 타입 이름. */
   embeddedAt: Set<string>;
+  /** 메서드 수신자에 적힌 타입 이름. */
+  receiverAt: Set<string>;
   /** import 경로의 첫 글자(여는 따옴표 다음) 자리 → 경로. scip-go가 패키지 심볼을 적는 자리예요. */
   importAt: Map<string, string>;
 }
@@ -40,7 +42,7 @@ function nameOf(node: SyntaxNode | null): SyntaxNode | null {
 }
 
 export function goSyntax(root: SyntaxNode): GoSyntax {
-  const out: GoSyntax = { kindAt: new Map(), embeddedAt: new Set(), importAt: new Map() };
+  const out: GoSyntax = { kindAt: new Map(), embeddedAt: new Set(), receiverAt: new Set(), importAt: new Map() };
   const mark = (node: SyntaxNode | null, kind: RelationKind) => {
     const name = nameOf(node);
     if (name) out.kindAt.set(at(name), kind);
@@ -53,6 +55,9 @@ export function goSyntax(root: SyntaxNode): GoSyntax {
         if (path) out.importAt.set(positionKey(path.startPosition.row, path.startPosition.column + 1), path.text.slice(1, -1));
         return;
       }
+      case 'method_declaration':
+        for (const t of node.childForFieldName('receiver')?.descendantsOfType('type_identifier') ?? []) if (t) out.receiverAt.add(at(t));
+        break;
       case 'call_expression':
         mark(node.childForFieldName('function'), 'call');
         break;

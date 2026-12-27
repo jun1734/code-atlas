@@ -77,6 +77,7 @@ interface RelationFact {
   kindConfidence: 'precise' | 'inferred'; // 종류(kind)를 믿는 정도. 색인기가 알려 줬거나 색인기의 사실로 확인했으면 precise, 문법으로만 가렸으면 inferred
   source: string;
   doc?: boolean;                          // 문서 주석 안의 언급(Dart `/// [withTax]`)이면 true. 종류는 reference
+  declaring?: boolean;                    // 대상을 선언하는 일의 한 부분이라 그 이름을 쓰는 것이 아니면 true(Go: 메서드의 수신자 타입, 암묵 구현). check의 쓰이지 않는 이름만 셈하지 않아요
 }
 ```
 
@@ -188,7 +189,17 @@ SCIP에서 옮기는 규칙(`src/scip/to-facts.ts`):
 - **다시 내보내기**: Go에는 없어요. 적합성 예제의 barrel 자리는 정의가 없는 `shop/doc.go`예요. 또 공개 이름이 대문자라 질문의 이름은 `conformance/fixture.json`의 `names`로 바꿔 물어요.
 - **사용처의 종류**: scip-go는 모두 읽기로 줘서 문법으로 가려요(`kindConfidence: 'inferred'`). 부르면 `call`, 대입·`++`/`--`·struct 글의 필드 이름은 `write`, struct·interface에 품은 타입(embedding)은 `extends`(쓰는 쪽은 바깥 타입), 타입 표기·타입 변환·`T{}`는 `reference`, 그 밖은 `read`예요.
 - **구현**: Go에는 `implements` 문이 없어서, scip-go가 준 타입 관계를 **타입 이름 자리**의 `implements`(`precise`)로 적어요. embedding으로 메서드를 물려받아 구현한 타입(`GiftCart`)도 들어가요.
-- **한계**: 의존성 확인은 모듈 하나만 빠져도 Go 전체를 추정 층으로 색인해요. 구현 관계의 자리에는 인터페이스 이름이 적혀 있지 않아서 `rename`이 `mismatch` 경고를 낼 수 있어요. `context` 말고 다른 질의는 Go로 아직 시험하지 않았어요.
+- **질의에서 Go의 관례** (`test/go-queries.test.ts`):
+  - check의 `unusedPublicNames`는 대문자로 시작하는 이름만 봐요. `_test.go`의 `TestX`·`BenchmarkX`·`FuzzX`·`ExampleX`는 `go test`가 부르는 진입점이라 빼요(`main`, `init`은 소문자라 들지 않아요). 메서드의 수신자 타입과 암묵 구현은 그 타입·인터페이스를 쓰는 것이 아니에요.
+  - rename은 암묵 구현 자리(구현한 타입의 이름)를 계획에 넣지 않아요. 품은 타입의 이름을 바꾸면 품은 필드를 쓰는 곳(`g.Cart`, `GiftCart{Cart: …}`)도 함께 바꿔요(`targets`에 그 필드가 더해져요). 공개 이름을 비공개로 바꾸는데 다른 패키지에서 쓰고 있으면 `visibility` 경고를 내요. 최상위 이름의 겹침(`conflict`)은 같은 패키지(폴더와 `package` 이름) 안에서 찾아요.
+  - flows에서 `main`과 `init`은 불리지 않는 진입점으로 나와요. 테스트 함수는 테스트 코드라 흐름에 없어요.
+- **한계**:
+  - 의존성 확인은 모듈 하나만 빠져도 Go 전체를 추정 층으로 색인해요.
+  - 멤버를 쓰면 타입도 쓰인 것이라(다른 언어와 같아요), 자기 메서드가 자기 필드를 쓰는 타입은 아무도 만들지 않아도 check의 쓰이지 않는 이름에 안 나와요.
+  - 패키지를 import하면 그 폴더의 모든 파일로 가는 import가 돼요. 그래서 check의 리뷰 후보에 정의가 없는 `doc.go`도 나와요.
+  - 인터페이스를 거친 호출은 구현 메서드로 이어지지 않아요(flows, trace, impact).
+  - rename: 저장소 밖 인터페이스(`fmt.Stringer` 등)를 구현하는 메서드의 이름을 바꿔도 알리지 않아요. 품은 필드 쪽(`GiftCart.Cart`)을 직접 바꾸면 타입 이름은 그대로인 계획이 나와 적용하면 안 돼요(타입 이름을 바꿔요). 점 import(`. "경로"`)로 생기는 겹침은 보지 않아요. 주석 속 이름은 바꾸지 않아요. 추정 층으로 색인했으면 품은 필드를 쓰는 곳(`g.Cart`)이 계획에 없어요.
+  - 한 패키지에 `init`이 여럿이면 scip-go가 하나의 심볼로 적어요.
 
 ## 추정 층
 
@@ -227,12 +238,14 @@ interface InferredLanguage {
   membersNeedReceiver?: boolean;           // 맨 이름이 감싸는 타입의 멤버를 가리키지 않는 언어(Go)
   typeCallIsConversion?: boolean;          // 타입을 부르는 꼴이 타입 변환인 언어(Go). 종류는 reference
   isCodeIdentifier(node: SyntaxNode): boolean; // 코드에 적힌 식별자인지(주석·글 안이 아님, 글에 끼운 식 안은 코드). rename이 써요
+  publicity?: { isPublic(name): boolean; packageOf(path, text): string }; // 이름의 모양이 공개를 정하는 언어(Go). check, rename이 써요
+  isEntryPoint?(name, path): boolean;     // 도구가 이름을 보고 부르는 진입점(Go의 테스트 함수). check가 써요
 }
 
 interface FileSyntax {
   namespace?: string;                      // 파일이 적은 이름 공간(Go의 package 이름)
   definitions: { name; kind; range; enclosingRange; parent?: number; owner?: string }[];  // parent: 바깥 정의의 번호(멤버면 그 타입). owner: 타입 본문 밖에 적는 멤버의 타입 이름(Go 메서드)
-  references: { name; range; kind; in?: number; member?: { qualifier?: string } }[];
+  references: { name; range; kind; in?: number; member?: { qualifier?: string }; doc?; declaring? }[];
   imports: { spec; range; reexport: boolean; emit: boolean; sharesScope?: boolean; qualified?: { name?: string } }[];
 }
 ```
@@ -456,11 +469,11 @@ Go 예제(`test/fixtures/go_sample`)를 정밀 색인기 `scip-go`를 없는 것
 | `meta` | `key`, `value` | `schema`(스키마 버전), `repoRoot`, `commit`(색인 기준 커밋), `worktree`(색인할 때의 작업 트리 지문), `indexedAt`, `skippedFiles`(빠진 파일 개수, JSON) |
 | `files` | `id`, `path`, `language`, `role`, `hash` | 파일 노드. `role`은 `app` 또는 `test`, `hash`는 그 파일의 사실 전체의 해시(역할 포함) |
 | `symbols` | `id`, `key`, `name`, `qualified_name`, `kind`, `file_id`, `line`, `col`, `end_line`, `end_col`, `body_line`, `body_end_line`, `parent_key`, `confidence`, `source` | 심볼 노드와 정의 위치(0부터). `body_line`~`body_end_line`은 정의 전체(본문 포함, 사실의 `enclosingRange`)의 줄이고, 색인기가 주지 않으면 이름이 적힌 줄이에요 |
-| `relations` | `id`, `kind`, `from_file_id`, `from_symbol_key`, `line`, `col`, `end_line`, `end_col`, `to_symbol_key`, `to_path`, `confidence`, `kind_confidence`, `doc`, `source` | 간선. 대상은 `to_symbol_key`(심볼) 또는 `to_path`(import한 파일의 경로). `doc`은 문서 주석 안의 언급이면 1 |
+| `relations` | `id`, `kind`, `from_file_id`, `from_symbol_key`, `line`, `col`, `end_line`, `end_col`, `to_symbol_key`, `to_path`, `confidence`, `kind_confidence`, `doc`, `declaring`, `source` | 간선. 대상은 `to_symbol_key`(심볼) 또는 `to_path`(import한 파일의 경로). `doc`은 문서 주석 안의 언급이면 1, `declaring`은 선언의 한 부분이면 1 |
 
 - 모든 간선과 심볼에 신뢰도(`precise`/`inferred`)와 출처(색인기)가 있어요.
 - `to_symbol_key`는 저장소 밖 심볼(예: `dart:core`의 `print`)도 가리킬 수 있어요. 그런 심볼은 `symbols`에 없어요.
-- 스키마 버전은 `6`이에요(#212가 `files.role`, `relations.kind_confidence`를, #222가 `symbols.body_line`, `symbols.body_end_line`을, 문서 주석 언급이 `relations.doc`을, 빠진 파일 알림이 `meta.skippedFiles`를 더했어요).
+- 스키마 버전은 `7`이에요(#212가 `files.role`, `relations.kind_confidence`를, #222가 `symbols.body_line`, `symbols.body_end_line`을, 문서 주석 언급이 `relations.doc`을, 빠진 파일 알림이 `meta.skippedFiles`를, Go의 질의가 `relations.declaring`을 더했어요).
 - 바깥에 보이는 것은 열고 닫기(`open`, `openExisting`, `close`), 넣기(`applyFacts(facts, meta)`), 질의 함수뿐이에요. 스키마를 바꿔도 질의 함수의 답이 같으면 테스트는 그대로 통과해요.
   - `meta()`, `counts()`, `languages()`
   - `findSymbols(query)`: 이름으로 심볼 찾기.
@@ -578,7 +591,7 @@ hijo_app의 설정 예는 `test/hijo_app/code-atlas.json`이에요(허용 목록
 - `modules`: 모듈 그래프(간선 무게 = 모듈 사이 import 수)의 강연결 요소를 위상 순서로 세우고, 서로 도는 묶음 안에서는 흐름을 거스르는 import 수가 가장 적은 순서를 부분집합 DP로 찾아요(묶음이 22개를 넘으면 받은 순서로 두고 `summary.minimal: false`). 위가 가져다 쓰는 쪽이에요. 층(`layer`)은 흐름을 거스르는 간선을 뺀 뒤 맨 아래에서의 가장 긴 거리예요.
 - `backwardImports`: 그 순서에서 아래 모듈이 위 모듈을 가져다 쓰는 import. 허용은 (가져다 쓰는 쪽, 대상) 쌍이에요: 가져다 쓰는 파일이나 그 모듈이 허용 목록의 `from`에 맞고 대상이 그 목록에 있으면 `allowed: true`, 아니면 새 위반이에요. 다른 모듈이 같은 대상을 거꾸로 가져오면 새 위반이에요.
 - `reviewCandidates`: 다른 모듈의 파일을 가져다 쓰되, 대상 모듈이 `shared`가 아니고, 가져다 쓰는 쪽이 `composers`가 아니고, 대상 파일이 `openToOtherModules`(파일 glob, 또는 그 파일이 정의한 심볼의 이름·종류)에 맞지 않는 것. 판정이 아니라 리뷰 후보예요.
-- `unusedPublicNames`: 검사 안 파일의 최상위 선언 가운데, 이름이 `unused.private`에 맞지 않고, 그것과 그 안의 것(생성자, 멤버) 어느 것도 어디서도(테스트 포함) 쓰이지 않은 것. 멤버 하나하나는 보지 않아요: 프레임워크가 부르는 재정의(`build` 등)를 아직 가려내지 못해요. 쓰인 열쇠에서 정의의 바깥 심볼(`parentKey`) 사슬을 따라 올라가며(`ancestry`, "그래프 탐색") 모두 쓰인 것으로 쳐요. 열쇠 문법(`#` 등)은 풀지 않아요. 이름 없는 생성자는 어댑터가 이미 클래스 열쇠로 합쳐요.
+- `unusedPublicNames`: 검사 안 파일의 최상위 선언 가운데, 이름이 `unused.private`에 맞지 않고, 그것과 그 안의 것(생성자, 멤버) 어느 것도 어디서도(테스트 포함) 쓰이지 않은 것. 멤버 하나하나는 보지 않아요: 프레임워크가 부르는 재정의(`build` 등)를 아직 가려내지 못해요. 쓰인 열쇠에서 정의의 바깥 심볼(`parentKey`) 사슬을 따라 올라가며(`ancestry`, "그래프 탐색") 모두 쓰인 것으로 쳐요. 열쇠 문법(`#` 등)은 풀지 않아요. 이름 없는 생성자는 어댑터가 이미 클래스 열쇠로 합쳐요. 선언의 한 부분인 관계(`declaring`)는 쓴 것으로 치지 않고, 그 파일의 추정 규칙이 비공개(`publicity`)거나 진입점(`isEntryPoint`)이라 하는 이름은 빼요.
 - 목록(`cycles`, `backwardImports`, `reviewCandidates`, `unusedPublicNames`)은 `Page`예요(`limit`). 묶음 안의 `files`·`imports`도 같은 `limit`으로 잘리는 안쪽 목록(`InnerList`, 모양은 `Page`와 같음)이에요. 항목의 `confidence`는 그 항목을 이룬 import 가운데 가장 낮은 것, `source`는 낸 색인기들이에요. `modules`는 모듈 수만큼이라 자르지 않아요. `summary`에 각 개수와 허용(`allowed`)·새 위반(`new`) 수가 있어요.
 
 hijo_app 7ba0197로 맞춰 보기: `HIJO_APP_REPO=<hijo_app 저장소> npm run verify:hijo`(`test/hijo_app/`). 무거워서 기본 `npm test`에는 넣지 않았어요.
@@ -698,8 +711,10 @@ hijo_app 7ba0197로 맞춰 보기: `HIJO_APP_REPO=<hijo_app 저장소> npm run v
   2. 자리마다 저장소 파일의 그 자리 글이 옛 이름인지 확인해요. 다르면 계획에 넣지 않고 경고(`mismatch`)예요(색인이 낡았거나 색인기의 범위가 이름과 다를 때).
   3. **색인이 잇지 못한 자리(`unlinked`)**: 정의를 품은 범위(멤버면 바깥 타입의 정의 전체, 아니면 정의 자신) 안에서 옛 이름과 같은 글 가운데, 색인의 정의·관계가 없는 자리를 그 파일을 맡는 추정 규칙(`inferredForFile(path)`: 규칙의 `owns`로 찾아요. 파일의 `language`로 찾으면 `javascript` 파일은 `typescript` 줄의 규칙을 못 찾아요)의 `isCodeIdentifier`, `codeIdentifiersAt`으로 읽어 식별자인 것만 골라요. 주석과 글(문자열) 안은 빼고, 글에 끼운 식(Dart `$x`·`${x}`, JS `${x}`, Python f-string `{x}`) 안은 넣어요. 질의는 문법의 노드 이름을 몰라요. 정밀 어댑터가 열쇠를 합치며 정의를 하나만 남긴 것(Dart: 이름 없는 생성자 선언 `Money(…)`, getter와 짝인 setter 선언. JS/TS: getter와 짝인 setter 선언)이 여기서 나와요. 문법으로 고른 것이라 `confidence: inferred`, `source: tree-sitter-<언어>`예요. 추정 규칙이 없는 언어는 찾지 않아요.
 - **셋으로 나눠요**: `edits`는 정밀 층의 자리, `inferred`는 추정 층이 이은 자리, `unlinked`는 색인이 잇지 못해 구문으로만 찾은 자리(위 3)예요. 그래서 `inferred`는 추정 층에서 온 것뿐이에요. 같은 자리가 정밀과 추정 둘 다에서 나오면 정밀을 둬요. 셋 다 `Page`(`limit`)이고, 잘렸으면(`truncated`) 계획이 다 나오지 않은 것이니 늘려서 다시 물어요.
-- **경고** (`warnings`, `Page`): 종류 순(`conflict`, `override`, `mismatch`), 그다음 경로·줄·열 순. 항목의 표시는 그 경고가 가리키는 정의의 것이에요.
+- 사용처 가운데 정의의 이름 자리에 건 `implements`(Go의 암묵 구현)는 적힌 이름이 아니라 건너뛰고, 정의의 이름 자리에 같은 이름의 `extends`가 있으면(Go embedding) 그 정의(품은 필드)도 함께 바꿔요.
+- **경고** (`warnings`, `Page`): 종류 순(`conflict`, `visibility`, `override`, `mismatch`), 그다음 경로·줄·열 순. 항목의 표시는 그 경고가 가리키는 정의의 것이에요.
   - `conflict`(새 이름이 같은 범위의 다른 이름과 겹침): 멤버면 같은 타입과, 상속·구현(`extends`/`implements` 간선을 위아래로 따라간 타입)으로 이어진 타입의 멤버. 최상위 이름이면 고칠 파일에 정의된 최상위 이름, 그리고 고칠 파일이 이미 쓰는 다른 파일의 최상위 이름.
+  - `visibility`(추정 규칙에 `publicity`가 있는 언어): 새 이름이 비공개인데 다른 패키지에서 쓰고 있어요. 이런 언어의 최상위 `conflict`는 같은 패키지 안에서만 찾아요.
   - `override`: 상속·구현으로 이어진 타입에 옛 이름과 같은 멤버가 있어요. 함께 바꾸지 않으면 재정의 관계가 끊겨요(바꾸지는 않아요: 어느 쪽까지 바꿀지는 부르는 쪽이 정해요).
 - 답: `query`, `newName`, `status`, `oldName`, `targets`(바꿀 심볼), `edits`, `inferred`, `unlinked`, `warnings`, `summary`(`files`: 고칠 파일 수, 각 목록의 개수).
 - 놓치는 것: 추정 층으로만 색인한 언어는 추정 층이 잇지 못한 사용처(Dart: show·hide, 글에 끼운 함수 값, 수신자 타입을 알아야 하는 멤버)가 계획에 없어요. 지역 이름(매개변수, 지역 변수)은 그래프에 없어 바꿀 수 없어요. 이름 붙은 인자(`f(amount: 1)`)처럼 색인기가 사용처로 주지 않는 자리도 없어요. 저장소 밖에서 쓰는 곳(다른 저장소, 문서)은 모르니 공개 API는 부르는 쪽이 판단해요.

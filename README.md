@@ -3,7 +3,9 @@
 여러 언어의 코드를 이름(심볼) 단위로 색인해, 언어와 무관한 그래프 하나에 쌓고 질문을 던지는 도구예요.
 "이 이름은 어디서 정의되고 어디서 쓰이나"를 문자열 검색이 아니라 컴파일러 수준 색인으로 답해요.
 
-지금 되는 것: Dart·Python·JavaScript/TypeScript 저장소 색인(정밀: scip-dart·scip-python·scip-typescript, 추정: Tree-sitter. 한 저장소에 섞여 있어도 한 번에 색인해요), Go 저장소의 색인(정밀: scip-go, 추정: Tree-sitter. 질문은 `context`를 시험했어요. 아직 지원 언어가 아니에요), `context`, `check`, `impact`, `detect_changes`, `search`, `trace`, `clusters`, `rename`, `flows`(명령줄과 MCP 서버), 코드 지도와 이름 그래프 HTML(`map`, 명령줄). 앞으로 붙을 것은 [jun1734/hijo#204](https://github.com/jun1734/hijo/issues/204)에 있어요.
+지원 언어: Dart, Python, JavaScript/TypeScript, Go.
+
+지금 되는 것: 지원 언어 저장소의 색인(정밀: scip-dart·scip-python·scip-typescript·scip-go, 추정: Tree-sitter. 한 저장소에 섞여 있어도 한 번에 색인해요), `context`, `check`, `impact`, `detect_changes`, `search`, `trace`, `clusters`, `rename`, `flows`(명령줄과 MCP 서버), 코드 지도와 이름 그래프 HTML(`map`, 명령줄). 앞으로 붙을 것은 [jun1734/hijo#204](https://github.com/jun1734/hijo/issues/204)에 있어요.
 
 ## 준비
 

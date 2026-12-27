@@ -1,0 +1,130 @@
+{
+  "config": null,
+  "summary": {
+    "names": 13,
+    "clusters": 3,
+    "singletons": 1,
+    "crossModule": 1,
+    "modularity": 0.14
+  },
+  "clusters": {
+    "total": 3,
+    "truncated": false,
+    "items": [
+      {
+        "size": 7,
+        "representative": {
+          "name": "main",
+          "kind": "function",
+          "definition": {
+            "path": "cmd/shop/main.go",
+            "line": 9,
+            "column": 6
+          }
+        },
+        "modules": [
+          "cmd",
+          "shop"
+        ],
+        "crossModule": true,
+        "internalEdges": 16,
+        "externalEdges": 9,
+        "confidence": "precise",
+        "source": "scip-go",
+        "names": {
+          "total": 7,
+          "truncated": false,
+          "items": [
+            "Cart",
+            "DiscountPercent",
+            "Labeled",
+            "NewCart",
+            "ShippingFee",
+            "WithTax",
+            "main"
+          ]
+        },
+        "files": {
+          "total": 3,
+          "truncated": false,
+          "items": [
+            "cmd/shop/main.go",
+            "shop/cart.go",
+            "shop/pricing.go"
+          ]
+        }
+      },
+      {
+        "size": 3,
+        "representative": {
+          "name": "CartProvider",
+          "kind": "function",
+          "definition": {
+            "path": "shop/providers.go",
+            "line": 7,
+            "column": 6
+          }
+        },
+        "modules": [
+          "shop"
+        ],
+        "crossModule": false,
+        "internalEdges": 3,
+        "externalEdges": 6,
+        "confidence": "precise",
+        "source": "scip-go",
+        "names": {
+          "total": 3,
+          "truncated": false,
+          "items": [
+            "CartProvider",
+            "Container",
+            "TotalProvider"
+          ]
+        },
+        "files": {
+          "total": 1,
+          "truncated": false,
+          "items": [
+            "shop/providers.go"
+          ]
+        }
+      },
+      {
+        "size": 2,
+        "representative": {
+          "name": "GiftCart",
+          "kind": "class",
+          "definition": {
+            "path": "shop/cart.go",
+            "line": 42,
+            "column": 6
+          }
+        },
+        "modules": [
+          "shop"
+        ],
+        "crossModule": false,
+        "internalEdges": 1,
+        "externalEdges": 3,
+        "confidence": "precise",
+        "source": "scip-go",
+        "names": {
+          "total": 2,
+          "truncated": false,
+          "items": [
+            "GiftCart",
+            "Totaled"
+          ]
+        },
+        "files": {
+          "total": 1,
+          "truncated": false,
+          "items": [
+            "shop/cart.go"
+          ]
+        }
+      }
+    ]
+  }
+}

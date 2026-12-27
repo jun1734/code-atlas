@@ -39,6 +39,8 @@ export interface SyntaxReference {
   member?: { qualifier?: string };
   /** 문서 주석 안의 언급(Dart `/// [withTax]`)이면 true. 관계는 reference에 doc 표시로 나가요(RelationFact.doc). */
   doc?: boolean;
+  /** 선언의 한 부분이라 이름을 쓰는 것이 아니면 true(RelationFact.declaring). */
+  declaring?: boolean;
 }
 
 /** 파일 안의 import(또는 그와 비슷한 지시문) 하나. */
@@ -110,6 +112,17 @@ export interface InferredLanguage {
    * 보통 tree-sitter.ts의 isCodeIdentifierIn에 그 문법의 노드 이름을 줘요. rename이 색인이 잇지 못한 같은 이름 자리를 가릴 때 써요.
    */
   isCodeIdentifier(node: SyntaxNode): boolean;
+  /**
+   * 이름의 모양이 공개 여부를 정하는 언어(Go: 대문자로 시작하면 공개)면 줘요. check는 비공개 이름을 쓰이지 않는 공개 이름에서 빼고,
+   * rename은 공개를 잃는 것과 패키지 안의 겹침을 알려요.
+   */
+  readonly publicity?: {
+    isPublic(name: string): boolean;
+    /** 비공개 이름이 보이는 범위의 열쇠(Go: 폴더와 package 이름). */
+    packageOf(path: string, text: string): string;
+  };
+  /** 도구(테스트 실행기 등)가 이름을 보고 부르는 진입점인지. check가 쓰이지 않는 이름에서 빼요. */
+  isEntryPoint?(name: string, path: string): boolean;
 }
 
 /**
@@ -289,7 +302,7 @@ export async function runInferred(lang: InferredLanguage, repo: RepoInfo, opts: 
       const asType = TYPE_KINDS.has(def.kind) && (ref.kind === 'read' || (ref.kind === 'call' && lang.typeCallIsConversion === true));
       const kind = ref.doc || asType ? 'reference' : ref.kind;
       const from = { path: f.path, range: ref.range, ...(ref.in !== undefined ? { symbolKey: f.keys[ref.in]! } : {}) };
-      facts.relations.push({ ...relation(kind, from, { symbolKey: target.file.keys[target.index]! }, source), ...(ref.doc ? { doc: true } : {}) });
+      facts.relations.push({ ...relation(kind, from, { symbolKey: target.file.keys[target.index]! }, source), ...(ref.doc ? { doc: true } : {}), ...(ref.declaring ? { declaring: true } : {}) });
     }
   }
   return facts;

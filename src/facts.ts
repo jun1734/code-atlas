@@ -112,6 +112,11 @@ export interface RelationFact {
    * 쓰이지 않는 이름 검사(check)는 셈하지 않아요. 사용처 목록(context)과 이름 바꾸기(rename)에는 표시와 함께 나와요. 종류는 `reference`예요.
    */
   doc?: boolean;
+  /**
+   * 대상을 선언하는 일의 한 부분이라 그 이름을 쓰는 것이 아니면 true(Go: 메서드의 수신자 타입, 문장 없이 이뤄지는 인터페이스 구현).
+   * 쓰이지 않는 이름 검사(check)만 셈하지 않아요. 다른 질의에는 보통의 관계예요.
+   */
+  declaring?: boolean;
 }
 
 export interface Facts {

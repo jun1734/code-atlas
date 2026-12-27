@@ -93,7 +93,7 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
     } else if ((kind === 'read' || kind === 'call') && target && TYPE_KINDS.has(target.kind)) {
       kind = 'reference'; // 타입 표기, 타입 변환
     }
-    relations.push({ ...r, kind, from, kindConfidence: 'inferred' });
+    relations.push({ ...r, kind, from, kindConfidence: 'inferred', ...(file?.receiverAt.has(here) ? { declaring: true } : {}) });
   }
 
   const implemented: RelationFact[] = [];
@@ -108,6 +108,8 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
         confidence: 'precise',
         kindConfidence: 'precise',
         source: s.source,
+        // 코드에 적힌 것이 아니에요(타입이 메서드를 가져서 이뤄져요).
+        declaring: true,
       });
     }
   }

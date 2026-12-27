@@ -14,6 +14,16 @@ export function isExcludedGo(path: string, head: string): boolean {
 
 export const goRole = (path: string): 'app' | 'test' => (path.endsWith('_test.go') ? 'test' : 'app');
 
+/** 대문자로 시작하는 이름이 패키지 밖에 공개돼요. */
+export const isExportedGo = (name: string): boolean => /^\p{Lu}/u.test(name);
+
+/**
+ * `go test`가 이름을 보고 부르는 함수(`_test.go`의 TestX, BenchmarkX, FuzzX, ExampleX). 뒤가 소문자면 아니에요(Testify).
+ * main과 init은 소문자라 공개 이름 검사에 애초에 들지 않아요.
+ */
+export const isGoTestEntry = (name: string, path: string): boolean =>
+  goRole(path) === 'test' && /^(Test|Benchmark|Fuzz|Example)(?!\p{Ll})/u.test(name);
+
 export interface GoModule {
   /** go.mod가 있는 폴더(저장소 기준, '' = 뿌리). */
   dir: string;

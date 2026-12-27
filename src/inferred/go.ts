@@ -2,7 +2,7 @@
 // 이름 잇기는 추정 층(layer.ts)이 해요. 파일 고르기와 import 풀기는 정밀 어댑터와 같은 Go 관례를,
 // 사용처의 종류는 정밀 어댑터가 쓰는 것과 같은 문법 읽기(go-syntax.ts)를 써요.
 import { posix } from 'node:path';
-import { goRole, isExcludedGo, namedGoModules, ownsGo, packageDirOf } from '../adapters/go-conventions.ts';
+import { goRole, isExcludedGo, isExportedGo, isGoTestEntry, namedGoModules, ownsGo, packageDirOf } from '../adapters/go-conventions.ts';
 import { goSyntax, type GoSyntax } from '../adapters/go-syntax.ts';
 import { positionKey, type SymbolKind } from '../facts.ts';
 import { perRepo, type FileSyntax, type InferredLanguage, type SyntaxReference } from './layer.ts';
@@ -200,7 +200,8 @@ class Extractor {
   private ref(n: SyntaxNode, at: number | undefined, member?: SyntaxReference['member']): void {
     const here = positionKey(n.startPosition.row, n.startPosition.column);
     const kind = this.syntax.embeddedAt.has(here) ? 'extends' : (this.syntax.kindAt.get(here) ?? 'reference');
-    this.out.references.push({ name: n.text, range: rangeOf(n), kind, ...(at !== undefined ? { in: at } : {}), ...(member ? { member } : {}) });
+    const declaring = this.syntax.receiverAt.has(here) ? { declaring: true } : {};
+    this.out.references.push({ name: n.text, range: rangeOf(n), kind, ...(at !== undefined ? { in: at } : {}), ...(member ? { member } : {}), ...declaring });
   }
 }
 
@@ -232,6 +233,11 @@ export const goInferred: InferredLanguage = {
   typeCallIsConversion: true,
   isCodeIdentifier: (node) => isCodeIdentifierIn(node, GO_NODES),
   owns: ownsGo,
+  publicity: {
+    isPublic: isExportedGo,
+    packageOf: (path, text) => `${posix.dirname(path)} ${/^package\s+([\p{L}\p{N}_]+)/mu.exec(text)?.[1] ?? ''}`,
+  },
+  isEntryPoint: isGoTestEntry,
   excluded: (path, text) => isExcludedGo(path, text),
   role: (path) => goRole(path),
   scopeKey: (path, syntax) => `${posix.dirname(path)} ${syntax.namespace ?? ''}`,
