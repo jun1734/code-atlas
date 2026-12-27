@@ -1,7 +1,7 @@
 // 색인: 저장소에 있는 언어마다 정밀 어댑터를 돌리고, 정밀 색인기가 없거나 실패했거나 덮지 못한 파일은
 // 추정 층(Tree-sitter)으로 메워 사실을 모으고 그래프 저장소에 넣어요. 어느 언어가 실패해도 색인 전체는 멈추지 않아요.
 // 색인기는 늘 저장소 전체를 돌리고, 그래프에는 사실이 달라진 파일만 반영해요(증분 반영).
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { appendFacts, dropFiles, emptyFacts, IndexerMissing, type Facts, type RepoInfo } from './facts.ts';
@@ -90,7 +90,9 @@ export interface IndexOptions {
 export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOptions = {}): Promise<IndexSummary> {
   const started = performance.now();
   const root = resolve(repoPath);
-  const { info, commit, isIgnored } = repoInfo(root);
+  // 색인기에는 링크를 푼 경로를 줘요. 색인기 프로세스의 작업 폴더는 실제 경로라(macOS의 /var → /private/var),
+  // 링크 경로를 그대로 주면 색인기가 두 경로를 섞어 파일 경로를 잘못 낼 수 있어요. 답에 나오는 저장소 경로는 부른 그대로예요.
+  const { info, commit, isIgnored } = repoInfo(realpathSync(root));
   // 색인기를 돌리기 전에 잰 작업 트리 지문. 도는 사이에 파일이 바뀌면 다음 질문이 낡았다고 표시해요.
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);

@@ -666,7 +666,7 @@ src/mcp.ts ─┘   QUERIES, checkArgs             └─▶ src/answer.ts   (�
 
 - `src/queries.ts`: 질의 목록 `QUERIES`와 실행기 `askQuery(def, rawArgs, { repo, db? })`. 인자를 `def.params`대로 검사하고(`checkArgs`), 색인을 열고(`openIndex`), `def.run`의 몸통에 봉투를 씌워요(`envelope`).
 - `src/answer.ts`: 답의 계약을 지키는 도우미. `IndexInfo`(봉투), `Page`/`InnerList`와 `cut()`·`page()`(잘린 목록), `Sourced`(항목의 `confidence`·`source`)와 `sourcedOf()`·`lowest()`·`joinSources()`(여럿을 묶은 항목의 표시: 가장 낮은 믿음과 출처 모두), `compareText()`(답의 순서를 정하는 코드포인트 비교, 로캘과 무관), `DEFAULT_LIMIT`, `formatAnswer`.
-- `src/locate.ts`: `defaultDb(repo)`(저장소마다 `~/.code-atlas/` 아래 파일 하나), `openIndex(target)`, 바깥에 그대로 보일 오류 `UserError`.
+- `src/locate.ts`: `defaultDb(repo)`(링크를 푼 실제 경로의 저장소마다 `~/.code-atlas/` 아래 파일 하나), `openIndex(target)`, 바깥에 그대로 보일 오류 `UserError`.
 - `src/cli.ts`: `index`, `mcp`, 그리고 `QUERIES`의 질의마다 명령 하나. `Param`의 `positional`은 위치 인자, 나머지는 `--이름` 옵션이에요.
 - `src/mcp.ts`: 공식 MCP SDK(`McpServer`, stdio). `QUERIES`의 질의마다 도구 하나, 입력 스키마는 `Param`에서 만든 zod에 `repo`를 더한 것. 오류는 `isError` 결과로 돌려줘요.
 

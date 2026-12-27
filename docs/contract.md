@@ -48,7 +48,7 @@
    - `test/contract.test.ts`의 "답의 항목마다 정밀/추정과 출처가 붙는다"가 모든 질의의 답을 훑어 이 규칙과 예외를 봐요.
    - **문서 주석 안의 언급은 `doc: true`예요.** 문서의 링크(Dart `/// [withTax]`)는 코드의 사용처와 가려요. context의 사용처(`uses`)와 rename의 고칠 자리에는 `kind: "reference"`, `doc: true`로 나오고(코드의 사용처에는 `doc` 칸이 없어요), 의존을 보는 답(impact, detect_changes의 영향, trace, flows, clusters, check, context 파일 답의 `usedBy`)에는 나오지 않아요. 시험은 `test/doc-links.test.ts`예요.
 4. **모호하면 고르지 않아요.** 이름이 여럿에 맞으면 `status: "ambiguous"`와 후보 목록을 돌려줘요. 하나를 골라 그 `qualifiedName`이나 `key`로 다시 물어요.
-5. **저장소를 골라 물어요.** 저장소마다 따로 색인해요(색인 파일은 `~/.code-atlas/<저장소이름>-<경로해시>.db`, `CODE_ATLAS_HOME`으로 폴더를 바꿔요). 명령줄은 `--repo`(또는 `--db`), MCP는 도구 인자 `repo`로 골라요. MCP에서 `repo`가 없으면 서버를 띄운 저장소(`code-atlas mcp --repo`, 없으면 서버의 작업 폴더)예요.
+5. **저장소를 골라 물어요.** 저장소마다 따로 색인해요(색인 파일은 `~/.code-atlas/<저장소이름>-<경로해시>.db`, `CODE_ATLAS_HOME`으로 폴더를 바꿔요. 경로해시는 링크를 푼 실제 경로로 내서, 링크를 거쳐 불러도 같은 색인이에요). 명령줄은 `--repo`(또는 `--db`), MCP는 도구 인자 `repo`로 골라요. MCP에서 `repo`가 없으면 서버를 띄운 저장소(`code-atlas mcp --repo`, 없으면 서버의 작업 폴더)예요.
 6. **오류는 답이 아니에요.** 색인이 없거나, 인자가 틀렸거나, 색인의 스키마 버전이 다르면 답 대신 고칠 방법을 담은 메시지를 내요.
    - 색인이 없으면: 찾은 자리와, 그대로 붙여 돌릴 색인 명령(`node "<…>/src/cli.ts" index "<저장소>"`)을 알려 줘요.
    - 명령줄: stderr에 메시지, 종료 코드 1(명령이 없거나 모르는 명령이면 사용법과 함께 2), stdout은 비어요.
