@@ -33,6 +33,7 @@ const RUNS: Run[] = [
   // 설정 파일(package.json, tsconfig.json, jsconfig.json)이 없는 순수 JavaScript(CommonJS) 폴더예요.
   { fixture: 'js_sample', layer: 'precise' },
   { fixture: 'js_sample', layer: 'inferred', env: { CODE_ATLAS_DISABLE_INDEXERS: 'scip-typescript' }, inferredSource: 'tree-sitter-typescript' },
+  { fixture: 'go_sample', layer: 'precise' },
 ];
 
 /** 표시(믿음, 출처, 열쇠)를 뺀 답. 추정 층이 정밀 층과 같은 것을 찾았는지 볼 때 써요. */
@@ -74,11 +75,12 @@ for (const run of RUNS) {
   const { fixture } = run;
   describe(`언어 적합성: ${fixture} (${run.layer === 'precise' ? '정밀 층' : '추정 층'})`, () => {
     let fx: IndexedFixture;
-    const values: Record<string, string> = existsSync(expectedPath(fixture, 'conformance/fixture.json'))
+    // names: 언어 관례 때문에 이름이 다른 예제(Go의 공개 이름은 대문자)는 질문의 이름을 그 언어의 이름으로 바꿔 물어요.
+    const values: Record<string, string> & { names?: Record<string, string> } = existsSync(expectedPath(fixture, 'conformance/fixture.json'))
       ? expected(fixture, 'conformance/fixture.json')
       : {};
     const fill = (arg: string) =>
-      arg.replace(/\{(\w+)\}/g, (_, name: string) => {
+      (values.names?.[arg] ?? arg).replace(/\{(\w+)\}/g, (_, name: string) => {
         const v = values[name];
         if (v === undefined) throw new Error(`${fixture}의 conformance/fixture.json에 ${name}이 없어요`);
         return v;

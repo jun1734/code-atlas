@@ -1,0 +1,70 @@
+{
+  "query": "Cart.Total",
+  "status": "found",
+  "symbol": {
+    "name": "Total",
+    "qualifiedName": "Cart.Total",
+    "kind": "method",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 33,
+      "column": 16
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 4,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 17,
+        "column": 19,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/providers.go",
+        "line": 13,
+        "column": 25,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "TotalProvider",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 15,
+        "column": 35,
+        "role": "test",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 19,
+        "column": 10,
+        "role": "test",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 2,
+      "test": 2
+    }
+  }
+}

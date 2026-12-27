@@ -1,0 +1,48 @@
+{
+  "query": "Labeled",
+  "status": "found",
+  "symbol": {
+    "name": "Labeled",
+    "qualifiedName": "Labeled",
+    "kind": "class",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 9,
+      "column": 6
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 2,
+    "truncated": false,
+    "items": [
+      {
+        "path": "shop/cart.go",
+        "line": 12,
+        "column": 7,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "Labeled.Label",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 18,
+        "column": 2,
+        "role": "app",
+        "kind": "extends",
+        "kindConfidence": "inferred",
+        "in": "Cart",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 2,
+      "test": 0
+    }
+  }
+}

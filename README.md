@@ -3,7 +3,7 @@
 여러 언어의 코드를 이름(심볼) 단위로 색인해, 언어와 무관한 그래프 하나에 쌓고 질문을 던지는 도구예요.
 "이 이름은 어디서 정의되고 어디서 쓰이나"를 문자열 검색이 아니라 컴파일러 수준 색인으로 답해요.
 
-지금 되는 것: Dart·Python·JavaScript/TypeScript 저장소 색인(정밀: scip-dart·scip-python·scip-typescript, 추정: Tree-sitter. 한 저장소에 섞여 있어도 한 번에 색인해요), `context`, `check`, `impact`, `detect_changes`, `search`, `trace`, `clusters`, `rename`, `flows`(명령줄과 MCP 서버), 코드 지도와 이름 그래프 HTML(`map`, 명령줄). 앞으로 붙을 것은 [jun1734/hijo#204](https://github.com/jun1734/hijo/issues/204)에 있어요.
+지금 되는 것: Dart·Python·JavaScript/TypeScript 저장소 색인(정밀: scip-dart·scip-python·scip-typescript, 추정: Tree-sitter. 한 저장소에 섞여 있어도 한 번에 색인해요), Go 저장소의 정밀 색인(scip-go. 추정 층이 아직 없고 질문은 `context`를 시험했어요. 아직 지원 언어가 아니에요), `context`, `check`, `impact`, `detect_changes`, `search`, `trace`, `clusters`, `rename`, `flows`(명령줄과 MCP 서버), 코드 지도와 이름 그래프 HTML(`map`, 명령줄). 앞으로 붙을 것은 [jun1734/hijo#204](https://github.com/jun1734/hijo/issues/204)에 있어요.
 
 ## 준비
 
@@ -14,6 +14,12 @@
 | scip-dart | 1.8.1 | `dart pub global activate scip_dart 1.8.1` |
 | scip-python | 0.6.8 | code-atlas의 npm 의존성이라 `npm ci`로 함께 깔려요(Python 해석기·pip는 필요 없어요) |
 | scip-typescript | 0.6.2 | npm 의존성이라 `npm ci`로 함께 깔려요(따로 설치할 것 없음) |
+| Go 도구체인 (Go 저장소만) | 1.27.5로 시험했어요. 색인할 저장소의 `go.mod`가 요구하는 버전 이상이어야 해요(도구체인을 자동으로 받지 않아요) | <https://go.dev/dl> |
+| scip-go (Go 저장소만) | 0.2.10 | `go install github.com/scip-code/scip-go/cmd/scip-go@v0.2.10` (`$(go env GOPATH)/bin`이 PATH에 있어야 해요) |
+
+**색인하면 저장소의 빌드 코드가 내 컴퓨터에서 실행될 수 있어요.** Go처럼 색인기가 저장소의 빌드를 거치는 언어가 있어요(네트워크는 쓰지 않아요. [ADR-0002](docs/adr/0002-indexers-may-run-offline-builds.md)). 믿지 못하는 저장소는 색인하지 마세요.
+
+Go 저장소는 의존성이 모듈 캐시(또는 `vendor/`)에 있어야 해요. 색인 전에 `go mod download`를 돌려 둬요. 도구가 대신 받지 않아요. scip-go가 없거나 실패하면 설치 안내가 나오고, 추정 층이 아직 없어서 Go 파일은 빠진 파일로 세요.
 
 정밀 색인기(scip-dart, scip-python, scip-typescript)가 없거나 실패해도 색인은 끝나요. 무엇을 어떻게 설치하는지 stderr에 안내하고(색인 요약의 `fallbacks`에도 남아요), 그 언어는 추정 층(Tree-sitter)으로 색인해요. 추정 층의 답은 모두 `confidence: inferred`예요. 추정 층은 npm 패키지(WASM)라 따로 설치할 것이 없어요.
 
@@ -32,6 +38,7 @@ npm ci
 # JavaScript/TypeScript 파일(.ts .tsx .mts .cts .js .jsx .mjs .cjs)은 scip-typescript로 한 번에 색인해요.
 # 파일마다 가장 가까운 tsconfig.json/jsconfig.json의 컴파일러 설정을 쓰고, 설정 파일이 없는 폴더(순수 JavaScript)도 기본 설정으로 색인해요.
 # 저장소에 설정 파일을 만들지 않아요. tsconfig의 include 밖 파일(스크립트 등)도 색인해요. npm install을 대신 돌리지 않아요.
+# Go는 go.mod가 있는 폴더마다 scip-go로 색인해요(vendor/와 생성된 코드는 빼고, _test.go는 테스트). go.mod·go.sum은 고치지 않아요.
 # 정밀 색인기를 없는 것으로 치려면(추정 층만 쓰기): CODE_ATLAS_DISABLE_INDEXERS=scip-dart (여럿이면 쉼표: scip-dart,scip-python,scip-typescript)
 node src/cli.ts index path/to/repo
 
@@ -215,6 +222,7 @@ HIJO_APP_REPO=C:/hijo/hijo_app npm run verify:hijo
 
 Linux, Windows, macOS에서 같은 답과 같은 심볼 열쇠를 내요. OS마다 다른 것은 어댑터에서 맞춰요.
 
+- **Windows(Go)**: scip-go 0.2.10은 문서 경로를 `\`로 적어요. Go 어댑터가 `/`로 바꿔요.
 - **macOS(링크를 거친 경로)**: macOS의 임시 폴더처럼 `/var`가 `/private/var`로 가는 링크면 같은 저장소를 두 경로로 부를 수 있고, 프로세스의 작업 폴더는 늘 실제 경로예요. 그래서 색인 파일 자리는 링크를 푼 경로로 정하고, 색인기에도 그 경로를 줘요. 어느 경로로 색인하고 물어도 같은 색인이에요(다른 OS의 심볼릭 링크와 Windows의 junction도 같아요).
 - **Windows**: scip-dart 1.8.1은 같은 심볼을 OS마다 다르게 적어요. Linux는 ``lib/src/`a.dart`/add().``(경로 칸마다 기술자 하나), Windows는 `` `lib\src\a.dart`/add(). ``(경로 통째로 기술자 하나, 구분자 `\`)예요. 그대로 두면 같은 심볼의 열쇠가 OS마다 달라져서, Dart 어댑터가 Windows 꼴을 Linux 꼴로 바꿔요. CI의 Linux 잡이 처음에 이 차이를 잡았어요.
 - **경로 인자 함정**: scip-dart에 패키지 경로를 `./`로 주면 패키지 전체를 "중첩 패키지"로 보고 파일을 0개 색인해요(오류 없이 빈 색인). 어댑터는 항상 절대 경로를 줘요.
@@ -224,7 +232,7 @@ Linux, Windows, macOS에서 같은 답과 같은 심볼 열쇠를 내요. OS마�
 
 - **무료 오픈소스 부품만 써요.** 상용 개발에 쓸 수 있는 라이선스(MIT, BSD, Apache-2.0 등)만 들여요. 비상업 전용(PolyForm Noncommercial 등)이나 유료 부품, 네트워크로 코드를 내보내는 서비스는 쓰지 않아요. 새 부품을 들일 때 라이선스를 먼저 확인해요.
 - **GitNexus 코드는 복사하지 않아요.** GitNexus는 PolyForm Noncommercial이라 상용 개발에 쓸 수 없어요. 기능 아이디어만 참고해 다시 구현해요.
-- 지금 쓰는 부품: scip-dart(Apache-2.0, 별도 설치), scip-python 0.6.8(`@sourcegraph/scip-python`, MIT. Pyright의 갈래라 LICENSE.txt가 Pyright의 MIT예요. 딸린 패키지도 모두 MIT/ISC/BSD-3-Clause/Apache-2.0으로 확인. 2026-11-20 확인), scip-typescript(`@sourcegraph/scip-typescript` 0.6.2, Apache-2.0, npm 의존성. 2026-11-20 확인. 딸린 패키지 27개: typescript·@scip-code/scip·aria-query·axobject-query Apache-2.0, @bufbuild/protobuf Apache-2.0 AND BSD-3-Clause, 나머지 22개(svelte, svelte2tsx, commander, progress, acorn 등) MIT), web-tree-sitter(MIT, Tree-sitter의 WASM 파서, 추정 층), @repomix/tree-sitter-wasms(Unlicense, 미리 빌드한 문법 WASM. 그 안의 문법은 각자의 라이선스예요: tree-sitter-dart MIT(UserNobody14/tree-sitter-dart), tree-sitter-python MIT, tree-sitter-javascript·tree-sitter-typescript(JS/TS 추정 층) 모두 MIT. 2026-11-20 확인), riverpod(MIT, 테스트 예제 저장소의 의존성만), protobufjs(BSD-3-Clause), `@modelcontextprotocol/sdk`(MIT, 공식 MCP SDK. 딸린 패키지도 모두 MIT/ISC/BSD/Apache-2.0으로 확인), zod(MIT, MCP 입력 스키마), TypeScript(Apache-2.0, 개발용), @types/node(MIT, 개발용), Node 내장 `node:sqlite`·`node:test`.
+- 지금 쓰는 부품: scip-go 0.2.10(Apache-2.0, 별도 설치. 함께 빌드되는 모듈: kong MIT, scip 바인딩과 beaut Apache-2.0, golang.org/x/*와 protobuf BSD-3-Clause. 2026-12-27 확인), Go 도구체인(BSD-3-Clause, 별도 설치), tree-sitter-go(MIT, @repomix/tree-sitter-wasms 안의 Go 문법. scip-go가 주지 않는 사용처의 종류를 가려요), scip-dart(Apache-2.0, 별도 설치), scip-python 0.6.8(`@sourcegraph/scip-python`, MIT. Pyright의 갈래라 LICENSE.txt가 Pyright의 MIT예요. 딸린 패키지도 모두 MIT/ISC/BSD-3-Clause/Apache-2.0으로 확인. 2026-11-20 확인), scip-typescript(`@sourcegraph/scip-typescript` 0.6.2, Apache-2.0, npm 의존성. 2026-11-20 확인. 딸린 패키지 27개: typescript·@scip-code/scip·aria-query·axobject-query Apache-2.0, @bufbuild/protobuf Apache-2.0 AND BSD-3-Clause, 나머지 22개(svelte, svelte2tsx, commander, progress, acorn 등) MIT), web-tree-sitter(MIT, Tree-sitter의 WASM 파서, 추정 층), @repomix/tree-sitter-wasms(Unlicense, 미리 빌드한 문법 WASM. 그 안의 문법은 각자의 라이선스예요: tree-sitter-dart MIT(UserNobody14/tree-sitter-dart), tree-sitter-python MIT, tree-sitter-javascript·tree-sitter-typescript(JS/TS 추정 층) 모두 MIT. 2026-11-20 확인), riverpod(MIT, 테스트 예제 저장소의 의존성만), protobufjs(BSD-3-Clause), `@modelcontextprotocol/sdk`(MIT, 공식 MCP SDK. 딸린 패키지도 모두 MIT/ISC/BSD/Apache-2.0으로 확인), zod(MIT, MCP 입력 스키마), TypeScript(Apache-2.0, 개발용), @types/node(MIT, 개발용), Node 내장 `node:sqlite`·`node:test`.
 - 추정 층은 네이티브 빌드가 필요 없는 WASM 부품만 써요(`tree-sitter` npm 패키지는 node-gyp 빌드가 필요해서 쓰지 않았어요). Linux, Windows, macOS CI에서 같은 파일이 돌아요. 원래의 `tree-sitter-wasms`(Unlicense)는 옛 tree-sitter-cli(0.20)로 빌드해 지금의 web-tree-sitter가 읽지 못해서, 같은 것을 새 CLI(0.26)로 다시 빌드한 갈래를 써요.
 - clusters의 Louvain 방법(Blondel 등 2008)은 라이브러리 없이 직접 구현했어요. 새로 들인 부품이 없어요. 알고리즘과 출처 논문은 [docs/architecture.md](docs/architecture.md#질의-clusters)에 있어요.
 - `proto/scip.proto`는 [scip-code/scip](https://github.com/scip-code/scip)(커밋 `be1d9f7`)에서 가져온 파일이에요. Apache-2.0이고 원문 라이선스는 `proto/LICENSE-scip`에 있어요.

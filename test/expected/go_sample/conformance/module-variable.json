@@ -1,0 +1,70 @@
+{
+  "query": "DiscountPercent",
+  "status": "found",
+  "symbol": {
+    "name": "DiscountPercent",
+    "qualifiedName": "DiscountPercent",
+    "kind": "variable",
+    "definition": {
+      "path": "shop/pricing.go",
+      "line": 12,
+      "column": 5
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 4,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 10,
+        "column": 7,
+        "role": "app",
+        "kind": "write",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "cmd/shop/main.go",
+        "line": 11,
+        "column": 7,
+        "role": "app",
+        "kind": "write",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 29,
+        "column": 42,
+        "role": "app",
+        "kind": "read",
+        "kindConfidence": "inferred",
+        "in": "Cart.Add",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 13,
+        "column": 7,
+        "role": "test",
+        "kind": "write",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 3,
+      "test": 1
+    }
+  }
+}

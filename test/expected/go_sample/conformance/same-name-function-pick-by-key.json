@@ -1,0 +1,32 @@
+{
+  "query": "main",
+  "status": "ambiguous",
+  "candidates": [
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/cmd/shop`/main().",
+      "name": "main",
+      "qualifiedName": "main",
+      "kind": "function",
+      "definition": {
+        "path": "cmd/shop/main.go",
+        "line": 9,
+        "column": 6
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    },
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop_test`/main().",
+      "name": "main",
+      "qualifiedName": "main",
+      "kind": "function",
+      "definition": {
+        "path": "shop/pricing_test.go",
+        "line": 9,
+        "column": 6
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    }
+  ]
+}

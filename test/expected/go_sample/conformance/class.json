@@ -1,0 +1,114 @@
+{
+  "query": "Cart",
+  "status": "found",
+  "symbol": {
+    "name": "Cart",
+    "qualifiedName": "Cart",
+    "kind": "class",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 17,
+      "column": 6
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 8,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 20,
+        "column": 18,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 23,
+        "column": 17,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "NewCart",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 24,
+        "column": 10,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "NewCart",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 28,
+        "column": 10,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "Cart.Add",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 33,
+        "column": 10,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "Cart.Total",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/cart.go",
+        "line": 43,
+        "column": 2,
+        "role": "app",
+        "kind": "extends",
+        "kindConfidence": "inferred",
+        "in": "GiftCart",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/providers.go",
+        "line": 7,
+        "column": 34,
+        "role": "app",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "CartProvider",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 18,
+        "column": 17,
+        "role": "test",
+        "kind": "reference",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 7,
+      "test": 1
+    }
+  }
+}

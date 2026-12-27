@@ -1,0 +1,32 @@
+{
+  "query": "Add",
+  "status": "ambiguous",
+  "candidates": [
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Cart#Add().",
+      "name": "Add",
+      "qualifiedName": "Cart.Add",
+      "kind": "method",
+      "definition": {
+        "path": "shop/cart.go",
+        "line": 28,
+        "column": 16
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    },
+    {
+      "key": "scip-go gomod example.com/go_sample 0 `example.com/go_sample/shop`/Wishlist#Add().",
+      "name": "Add",
+      "qualifiedName": "Wishlist.Add",
+      "kind": "method",
+      "definition": {
+        "path": "shop/cart.go",
+        "line": 52,
+        "column": 20
+      },
+      "confidence": "precise",
+      "source": "scip-go"
+    }
+  ]
+}

@@ -100,9 +100,12 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);
   const present = LANGUAGES.filter((l) => l.precise?.applies(info) || (l.inferred && [...files].some((p) => l.inferred!.owns(p))));
-  const skippedFiles = countSkipped(files, (p) => LANGUAGES.some((l) => l.inferred?.owns(p)), repoView(info, files).read);
+  // 빠진 파일: 어느 언어의 추정 규칙도 맡지 않고, 정밀 색인에도 들지 않은 코드 파일. 추정 규칙이 없는 언어(Go)의 파일은
+  // 정밀 색인이 덮은 것만 색인한 것이에요.
+  const skipped = (indexed: ReadonlySet<string>) =>
+    countSkipped(files, (p) => indexed.has(p) || LANGUAGES.some((l) => l.inferred?.owns(p)), repoView(info, files).read);
   if (present.length === 0) {
-    throw new Error([`색인할 언어를 찾지 못했어요: ${root}`, describeSkipped(skippedFiles)].filter(Boolean).join('\n'));
+    throw new Error([`색인할 언어를 찾지 못했어요: ${root}`, describeSkipped(skipped(new Set()))].filter(Boolean).join('\n'));
   }
 
   // 색인기 산출물은 저장소 밖 임시 폴더에 써서 저장소를 건드리지 않아요.
@@ -127,6 +130,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   // git이 무시하는 파일은 어느 언어든 빼요. 생성된 코드와 빌드 산출물은 언어마다 달라서 어댑터가 빼요.
   const facts = distrust(dropFiles(all, isIgnored), opts.untrusted ?? new Set());
   const indexersMs = performance.now() - indexersStarted;
+  const skippedFiles = skipped(new Set(facts.files.map((f) => f.path)));
 
   const store = GraphStore.open(dbPath);
   try {

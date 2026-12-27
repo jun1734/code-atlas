@@ -1,0 +1,48 @@
+{
+  "query": "ShippingFee",
+  "status": "found",
+  "symbol": {
+    "name": "ShippingFee",
+    "qualifiedName": "ShippingFee",
+    "kind": "constant",
+    "definition": {
+      "path": "shop/pricing.go",
+      "line": 9,
+      "column": 7
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 2,
+    "truncated": false,
+    "items": [
+      {
+        "path": "shop/cart.go",
+        "line": 38,
+        "column": 15,
+        "role": "app",
+        "kind": "read",
+        "kindConfidence": "inferred",
+        "in": "Cart.Total",
+        "confidence": "precise",
+        "source": "scip-go"
+      },
+      {
+        "path": "shop/pricing_test.go",
+        "line": 15,
+        "column": 51,
+        "role": "test",
+        "kind": "read",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 1,
+      "test": 1
+    }
+  }
+}

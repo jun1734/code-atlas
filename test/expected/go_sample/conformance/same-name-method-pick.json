@@ -1,0 +1,25 @@
+{
+  "query": "Wishlist.Add",
+  "status": "found",
+  "symbol": {
+    "name": "Add",
+    "qualifiedName": "Wishlist.Add",
+    "kind": "method",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 52,
+      "column": 20
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 0,
+    "truncated": false,
+    "items": [],
+    "byRole": {
+      "app": 0,
+      "test": 0
+    }
+  }
+}

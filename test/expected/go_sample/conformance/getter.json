@@ -1,0 +1,37 @@
+{
+  "query": "Label",
+  "status": "found",
+  "symbol": {
+    "name": "Label",
+    "qualifiedName": "Labeled.Label",
+    "kind": "method",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 12,
+      "column": 16
+    },
+    "confidence": "precise",
+    "source": "scip-go"
+  },
+  "uses": {
+    "total": 1,
+    "truncated": false,
+    "items": [
+      {
+        "path": "cmd/shop/main.go",
+        "line": 19,
+        "column": 19,
+        "role": "app",
+        "kind": "call",
+        "kindConfidence": "inferred",
+        "in": "main",
+        "confidence": "precise",
+        "source": "scip-go"
+      }
+    ],
+    "byRole": {
+      "app": 1,
+      "test": 0
+    }
+  }
+}

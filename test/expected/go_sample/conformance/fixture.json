@@ -1,0 +1,19 @@
+{
+  "pricingFile": "shop/pricing.go",
+  "barrelFile": "shop/doc.go",
+  "generatedFile": "shop/receipt_gen.go",
+  "names": {
+    "withTax": "WithTax",
+    "shippingFee": "ShippingFee",
+    "discountPercent": "DiscountPercent",
+    "cartProvider": "CartProvider",
+    "totalProvider": "TotalProvider",
+    "Totaled": "Totaled",
+    "Labeled": "Labeled",
+    "label": "Label",
+    "Cart.total": "Cart.Total",
+    "add": "Add",
+    "Wishlist.add": "Wishlist.Add",
+    "receipt": "Receipt"
+  }
+}
