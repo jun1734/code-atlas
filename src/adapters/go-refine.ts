@@ -12,7 +12,7 @@ import { appendAll, dropFiles, positionKey, TYPE_KINDS, type Facts, type Range, 
 import { parserFor } from '../inferred/tree-sitter.ts';
 import { parseSymbol } from '../scip/symbol.ts';
 import { HEAD_LENGTH } from './conventions.ts';
-import { goRole, isExcludedGo } from './go-conventions.ts';
+import { goRole, isExcludedGo, packageDirOf } from './go-conventions.ts';
 import { goSyntax, type GoSyntax } from './go-syntax.ts';
 
 export interface GoRefineOptions {
@@ -60,13 +60,6 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
   }));
   const byKey = new Map(symbols.map((s) => [s.key, s]));
 
-  /** import 경로가 가리키는 저장소 안 폴더. 저장소 밖 패키지면 null. */
-  const packageDir = (spec: string): string | null => {
-    const module = opts.modules
-      .filter((m) => spec === m.path || spec.startsWith(`${m.path}/`))
-      .sort((a, b) => b.path.length - a.path.length)[0];
-    return module ? posix.join(module.dir, spec.slice(module.path.length + 1)) : null;
-  };
   const packageFiles = new Map<string, string[]>();
   for (const f of facts.files) {
     if (f.role === 'test') continue;
@@ -85,7 +78,7 @@ export async function refineGoFacts(raw: Facts, opts: GoRefineOptions): Promise<
     if (isPackageSymbol(key)) {
       const spec = file?.importAt.get(here);
       if (spec === undefined) continue;
-      const dir = packageDir(spec);
+      const dir = packageDirOf(spec, opts.modules);
       if (dir === null) relations.push({ ...r, kind: 'import', from });
       else for (const path of packageFiles.get(dir === '' ? '.' : dir) ?? []) relations.push({ ...r, kind: 'import', from, to: { path } });
       continue;

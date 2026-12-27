@@ -33,3 +33,17 @@ export function goModules(files: Iterable<string>): GoModule[] {
 
 /** go.mod의 모듈 경로(`module example.com/shop`). 없으면 null. */
 export const modulePathOf = (goMod: string): string | null => /^module\s+"?([^\s"]+)/m.exec(goMod)?.[1] ?? null;
+
+/** import 경로가 가리키는 저장소 안 폴더(저장소 기준, '' = 뿌리). 저장소 밖 패키지면 null. */
+export function packageDirOf(spec: string, modules: readonly { path: string; dir: string }[]): string | null {
+  const module = modules.filter((m) => spec === m.path || spec.startsWith(`${m.path}/`)).sort((a, b) => b.path.length - a.path.length)[0];
+  return module ? posix.join(module.dir, spec.slice(module.path.length + 1)) : null;
+}
+
+/** go.mod에서 읽은 모듈 경로와 그 폴더. 모듈 경로가 없는 go.mod는 빼요. */
+export function namedGoModules(files: Iterable<string>, read: (path: string) => string | null): { path: string; dir: string }[] {
+  return goModules(files).flatMap(({ dir }) => {
+    const path = modulePathOf(read(dir ? `${dir}/go.mod` : 'go.mod') ?? '');
+    return path ? [{ path, dir }] : [];
+  });
+}

@@ -2,7 +2,7 @@
 // - 같은 이름의 메서드는 수신자 타입에 맞는 사용처만 나와요.
 // - 색인은 go.mod, go.sum을 비롯한 저장소를 바꾸지 않아요.
 // - 줄과 열의 열은 다른 언어처럼 UTF-16 단위예요(Go의 색인기는 바이트로 세요).
-// - scip-go가 없으면 설치 명령을 알려 주고, Go 파일은 빠진 파일로 세요.
+// - scip-go가 없으면 설치 명령을 알려 주고, Go 파일은 추정 층으로 색인해요.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { indexFixture, type IndexedFixture } from './harness.ts';
@@ -70,15 +70,52 @@ describe('scip-go가 없을 때', () => {
   });
   after(() => fx?.dispose());
 
-  it('설치 명령을 알려 주고, 색인하지 못한 Go 파일은 빠진 파일로 세요', () => {
+  it('설치 명령을 알려 주고, Go 파일은 추정 층으로 색인해요', () => {
     const s = fx.firstSummary;
     assert.deepEqual(
       s.fallbacks.map((f: any) => [f.language, f.indexer, f.reason, f.inferredBy]),
-      [['go', 'scip-go', 'missing', null]],
+      [['go', 'scip-go', 'missing', 'tree-sitter-go']],
     );
     assert.match(s.fallbacks[0].install, /go install .*scip-go@v0\.2\.10/);
     assert.match(fx.firstLog, /go install .*scip-go@v0\.2\.10/);
-    // 생성된 코드, vendor/, git이 무시하는 파일은 일부러 빼는 것이라 세지 않아요.
-    assert.deepEqual(s.skippedFiles, { total: 6, byExtension: { '.go': 6 } });
+    assert.deepEqual(s.adapters, ['tree-sitter-go']);
+    assert.deepEqual(s.skippedFiles, { total: 0, byExtension: {} });
+    const uses = fx.ask('context', 'WithTax').uses.items;
+    assert.deepEqual([...new Set(uses.map((u: any) => u.confidence))], ['inferred']);
+  });
+});
+
+describe('scip-go가 덮지 못한 Go 파일(빌드 태그)', () => {
+  let fx: IndexedFixture;
+  before(() => {
+    fx = indexFixture('go_sample', {
+      extraFiles: {
+        // 어느 OS에서도 빌드되지 않는 태그라 scip-go는 읽지 않아요. 같은 패키지의 이름은 import 없이 써요.
+        'shop/tagged.go': '//go:build atlas_never\n\npackage shop\n\nfunc Tagged() int {\n\tcart := NewCart()\n\tcart.Add(ShippingFee)\n\treturn WithTax(DiscountPercent)\n}\n',
+        // 다른 패키지에서는 import의 별칭으로 써요.
+        'tools/tagged/tagged.go': '//go:build atlas_never\n\npackage main\n\nimport s "example.com/go_sample/shop"\n\nfunc main() { s.WithTax(1) }\n',
+      },
+    });
+  });
+  after(() => fx?.dispose());
+
+  it('추정 층이 메우고 정밀 사실은 덮어쓰지 않아요', () => {
+    assert.deepEqual(fx.firstSummary.adapters, ['scip-go', 'tree-sitter-go']);
+    assert.deepEqual(fx.firstSummary.fallbacks, []);
+    assert.deepEqual(fx.firstSummary.skippedFiles, { total: 0, byExtension: {} });
+
+    const answer = fx.ask('context', 'WithTax');
+    assert.deepEqual([answer.symbol.confidence, answer.symbol.source], ['precise', 'scip-go']);
+    const guessed = answer.uses.items.filter((u: any) => u.confidence === 'inferred');
+    assert.deepEqual(places({ uses: { items: guessed } }), [
+      ['shop/tagged.go', 8, 9, 'call', 'Tagged'],
+      ['tools/tagged/tagged.go', 7, 17, 'call', 'main'],
+    ]);
+    assert.deepEqual([...new Set(guessed.map((u: any) => u.source))], ['tree-sitter-go']);
+    // 정밀 색인이 덮은 파일의 사용처는 그대로예요(예제만 색인했을 때의 4곳).
+    assert.equal(answer.uses.items.filter((u: any) => u.source === 'scip-go').length, 4);
+
+    const tagged = fx.ask('context', 'Tagged').symbol;
+    assert.deepEqual([tagged.confidence, tagged.source], ['inferred', 'tree-sitter-go']);
   });
 });

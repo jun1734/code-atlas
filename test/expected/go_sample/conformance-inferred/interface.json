@@ -1,0 +1,25 @@
+{
+  "query": "Totaled",
+  "status": "found",
+  "symbol": {
+    "name": "Totaled",
+    "qualifiedName": "Totaled",
+    "kind": "interface",
+    "definition": {
+      "path": "shop/cart.go",
+      "line": 4,
+      "column": 6
+    },
+    "confidence": "inferred",
+    "source": "tree-sitter-go"
+  },
+  "uses": {
+    "total": 0,
+    "truncated": false,
+    "items": [],
+    "byRole": {
+      "app": 0,
+      "test": 0
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { pythonAdapter } from './adapters/python.ts';
 import { typescriptAdapter } from './adapters/typescript.ts';
 import type { LanguageAdapter } from './facts.ts';
 import { dartInferred } from './inferred/dart.ts';
+import { goInferred } from './inferred/go.ts';
 import type { InferredLanguage } from './inferred/layer.ts';
 import { pythonInferred } from './inferred/python.ts';
 import { typescriptInferred } from './inferred/typescript.ts';
@@ -24,8 +25,7 @@ export const LANGUAGES: LanguageSetup[] = [
   // JavaScript와 TypeScript는 한 프로그램으로 함께 읽어야 서로 가져다 쓰는 것이 이어져서 한 줄이에요.
   // 파일의 language는 확장자대로 javascript 또는 typescript예요.
   { language: 'typescript', precise: typescriptAdapter, inferred: typescriptInferred },
-  // Go의 추정 규칙은 아직 없어요. scip-go가 없거나 실패하면 Go 파일은 빠진 파일로 세요.
-  { language: 'go', precise: goAdapter },
+  { language: 'go', precise: goAdapter, inferred: goInferred },
 ];
 
 /**

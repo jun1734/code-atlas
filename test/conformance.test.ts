@@ -34,6 +34,7 @@ const RUNS: Run[] = [
   { fixture: 'js_sample', layer: 'precise' },
   { fixture: 'js_sample', layer: 'inferred', env: { CODE_ATLAS_DISABLE_INDEXERS: 'scip-typescript' }, inferredSource: 'tree-sitter-typescript' },
   { fixture: 'go_sample', layer: 'precise' },
+  { fixture: 'go_sample', layer: 'inferred', env: { CODE_ATLAS_DISABLE_INDEXERS: 'scip-go' }, inferredSource: 'tree-sitter-go' },
 ];
 
 /** 표시(믿음, 출처, 열쇠)를 뺀 답. 추정 층이 정밀 층과 같은 것을 찾았는지 볼 때 써요. */

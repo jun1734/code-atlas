@@ -100,7 +100,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);
   const present = LANGUAGES.filter((l) => l.precise?.applies(info) || (l.inferred && [...files].some((p) => l.inferred!.owns(p))));
-  // 빠진 파일: 어느 언어의 추정 규칙도 맡지 않고, 정밀 색인에도 들지 않은 코드 파일. 추정 규칙이 없는 언어(Go)의 파일은
+  // 빠진 파일: 어느 언어의 추정 규칙도 맡지 않고, 정밀 색인에도 들지 않은 코드 파일. 추정 규칙이 없는 언어의 파일은
   // 정밀 색인이 덮은 것만 색인한 것이에요.
   const skipped = (indexed: ReadonlySet<string>) =>
     countSkipped(files, (p) => indexed.has(p) || LANGUAGES.some((l) => l.inferred?.owns(p)), repoView(info, files).read);

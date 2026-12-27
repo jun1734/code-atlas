@@ -8,7 +8,7 @@ import { appendFacts, emptyFacts, IndexerMissing, type LanguageAdapter, type Rep
 import { listRepoFiles } from '../inferred/layer.ts';
 import { run, runOrThrow } from '../run.ts';
 import { scipToFacts } from '../scip/to-facts.ts';
-import { goModules, isExcludedGo, modulePathOf, ownsGo } from './go-conventions.ts';
+import { goModules, isExcludedGo, namedGoModules, ownsGo } from './go-conventions.ts';
 import { refineGoFacts } from './go-refine.ts';
 
 /** 시험한 scip-go 버전. README와 CI도 이 버전을 깔아요. */
@@ -83,10 +83,7 @@ export const goAdapter: LanguageAdapter = {
         }),
       );
     }
-    const named = modules.flatMap(({ dir }) => {
-      const path = modulePathOf(readText(dir ? `${dir}/go.mod` : 'go.mod') ?? '');
-      return path ? [{ path, dir }] : [];
-    });
+    const named = namedGoModules(listRepoFiles(repo), readText);
     return refineGoFacts(raw, { readText, modules: named });
   },
 };

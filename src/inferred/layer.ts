@@ -19,6 +19,8 @@ export interface SyntaxDefinition {
   enclosingRange: Range;
   /** 바로 바깥 정의(같은 파일 definitions의 번호). 멤버라면 그 타입이에요. */
   parent?: number;
+  /** 본문 밖에 적는 멤버(Go의 메서드)의 타입 이름. 그 타입은 같은 이름 공간(scopeKey)의 다른 파일에 있을 수 있어요. */
+  owner?: string;
 }
 
 /** 파일 안의 이름 사용 하나. 무엇을 가리키는지는 아직 몰라요(이 층이 이름으로 이어요). */
@@ -50,9 +52,16 @@ export interface SyntaxImport {
   emit: boolean;
   /** 가져온 파일과 이름 공간을 함께 쓰는지(Dart part of: 그 라이브러리가 보는 이름을 모두 봐요). */
   sharesScope?: boolean;
+  /**
+   * 가져온 이름을 `패키지.이름`으로만 쓰는 import(Go). 맨 이름으로는 보이지 않아요.
+   * name은 import 문에 적은 별칭이고, 없으면 가져온 파일의 namespace(저장소 밖이면 경로의 끝 칸)예요.
+   */
+  qualified?: { name?: string };
 }
 
 export interface FileSyntax {
+  /** 파일이 적은 이름 공간(Go의 package 이름). */
+  namespace?: string;
   definitions: SyntaxDefinition[];
   references: SyntaxReference[];
   imports: SyntaxImport[];
@@ -85,8 +94,17 @@ export interface InferredLanguage {
   role(path: string, repo: RepoView): FileRole;
   /** 구문 나무에서 정의, 사용처, import를 뽑아요. */
   extract(root: SyntaxNode, text: string): FileSyntax;
-  /** import의 대상을 저장소 안 파일 경로로 풀어요. 저장소 밖(SDK, 패키지)이면 null. */
-  resolveImport(fromPath: string, spec: string, repo: RepoView): string | null;
+  /** import의 대상을 저장소 안 파일 경로로 풀어요(패키지를 가져오면 여럿). 저장소 밖(SDK, 패키지)이면 null. */
+  resolveImport(fromPath: string, spec: string, repo: RepoView): string | string[] | null;
+  /**
+   * import 없이 최상위 이름을 함께 쓰는 파일의 묶음 열쇠(Go: 폴더와 package 이름). 없으면 파일마다 따로예요.
+   * 앱 파일은 같은 묶음이어도 테스트 파일의 이름은 보지 못해요.
+   */
+  scopeKey?(path: string, syntax: FileSyntax): string;
+  /** 맨 이름이 감싸는 타입의 멤버를 가리키지 않는 언어(Go: 늘 `수신자.이름`)면 true. */
+  readonly membersNeedReceiver?: boolean;
+  /** 타입을 부르는 꼴이 생성자 호출이 아니라 타입 변환인 언어(Go)면 true. 종류는 reference예요. */
+  readonly typeCallIsConversion?: boolean;
   /**
    * 구문 노드가 코드에 적힌 이름(식별자)인지: 식별자 노드이고 주석이나 글(문자열) 안이 아니에요(글에 끼운 식 안은 코드예요).
    * 보통 tree-sitter.ts의 isCodeIdentifierIn에 그 문법의 노드 이름을 줘요. rename이 색인이 잇지 못한 같은 이름 자리를 가릴 때 써요.
@@ -185,8 +203,8 @@ interface ParsedFile {
   qualified: string[];
   emit: boolean;
   role: FileRole;
-  /** 풀린 import(대상 파일이 이 언어로 읽힌 것만). */
-  imports: { syntax: SyntaxImport; target: string | null }[];
+  /** 풀린 import(대상 파일 가운데 이 언어로 읽힌 것만. 저장소 밖이면 빈 목록). */
+  imports: { syntax: SyntaxImport; targets: string[] }[];
 }
 
 /** 이 언어의 파일을 모두 읽고 이름으로 이어, emit에 든 파일의 사실을 내요. */
@@ -218,17 +236,20 @@ export async function runInferred(lang: InferredLanguage, repo: RepoInfo, opts: 
   }
   for (const f of parsed.values()) {
     f.imports = f.syntax.imports.map((imp) => {
-      const target = lang.resolveImport(f.path, imp.spec, view);
-      return { syntax: imp, target: target !== null && parsed.has(target) ? target : null };
+      const resolved = lang.resolveImport(f.path, imp.spec, view);
+      const targets = resolved === null ? [] : typeof resolved === 'string' ? [resolved] : resolved;
+      return { syntax: imp, targets: targets.filter((t) => parsed.has(t)) };
     });
   }
 
   // 2) 이름 찾기 표
-  const visible = visibleFiles(parsed);
+  const scopes = scopeFiles(lang, parsed);
+  const visible = visibleFiles(parsed, scopes);
+  const owners = ownerTypes(parsed, scopes);
   const membersByName = new Map<string, { file: ParsedFile; index: number }[]>();
   for (const f of parsed.values()) {
     f.syntax.definitions.forEach((d, index) => {
-      if (d.parent === undefined || f.keys[index] === null) return;
+      if ((d.parent === undefined && d.owner === undefined) || f.keys[index] === null) return;
       const list = membersByName.get(d.name) ?? [];
       list.push({ file: f, index });
       membersByName.set(d.name, list);
@@ -249,21 +270,24 @@ export async function runInferred(lang: InferredLanguage, repo: RepoInfo, opts: 
         path: f.path,
         range: d.range,
         enclosingRange: d.enclosingRange,
-        ...(d.parent !== undefined ? { parentKey: f.keys[d.parent]! } : {}),
+        ...(parentKey(f, i, owners) !== null ? { parentKey: parentKey(f, i, owners)! } : {}),
         confidence: 'inferred',
         source,
       } satisfies SymbolFact);
     });
     for (const imp of f.imports) {
-      if (!imp.syntax.emit || imp.target === null) continue;
-      facts.relations.push(relation('import', { path: f.path, range: imp.syntax.range }, { path: imp.target }, source));
+      if (!imp.syntax.emit) continue;
+      for (const path of imp.targets) facts.relations.push(relation('import', { path: f.path, range: imp.syntax.range }, { path }, source));
     }
     const seeing = visible.get(f.path)!;
+    const packages = qualifiers(f, parsed);
+    const scope = scopes.get(f.path)!;
     for (const ref of f.syntax.references) {
-      const target = resolve(f, ref, seeing, parsed, membersByName);
+      const target = resolve(lang, f, ref, { seeing, packages, scope, parsed, membersByName });
       if (!target) continue;
       const def = target.file.syntax.definitions[target.index]!;
-      const kind = ref.doc ? 'reference' : ref.kind === 'read' && TYPE_KINDS.has(def.kind) ? 'reference' : ref.kind;
+      const asType = TYPE_KINDS.has(def.kind) && (ref.kind === 'read' || (ref.kind === 'call' && lang.typeCallIsConversion === true));
+      const kind = ref.doc || asType ? 'reference' : ref.kind;
       const from = { path: f.path, range: ref.range, ...(ref.in !== undefined ? { symbolKey: f.keys[ref.in]! } : {}) };
       facts.relations.push({ ...relation(kind, from, { symbolKey: target.file.keys[target.index]! }, source), ...(ref.doc ? { doc: true } : {}) });
     }
@@ -278,8 +302,13 @@ function relation(kind: RelationKind, from: RelationFact['from'], to: RelationFa
 /** 바깥 정의 이름을 점으로 이은 이름(예: Cart.add). */
 function qualifiedName(defs: SyntaxDefinition[], i: number): string {
   const names: string[] = [];
-  for (let at: number | undefined = i; at !== undefined; at = defs[at]!.parent) names.unshift(defs[at]!.name);
-  return names.join('.');
+  let outermost = i;
+  for (let at: number | undefined = i; at !== undefined; at = defs[at]!.parent) {
+    names.unshift(defs[at]!.name);
+    outermost = at;
+  }
+  const owner = defs[outermost]!.owner;
+  return (owner !== undefined ? [owner, ...names] : names).join('.');
 }
 
 /** 기술자 꼬리: 타입은 '#', 부르는 것은 '().', 값은 '.'(SCIP 심볼과 비슷한 꼴). */
@@ -297,7 +326,8 @@ function assignKeys(source: string, path: string, defs: SyntaxDefinition[], keys
   const used = new Map<string, number>();
   const chain = (i: number): string => {
     const d = defs[i]!;
-    return (d.parent !== undefined ? chain(d.parent) : '') + descriptor(d);
+    const outer = d.parent !== undefined ? chain(d.parent) : d.owner !== undefined ? `${d.owner}#` : '';
+    return outer + descriptor(d);
   };
   defs.forEach((_, i) => {
     const base = `${source} ${path} ${chain(i)}`;
@@ -307,11 +337,61 @@ function assignKeys(source: string, path: string, defs: SyntaxDefinition[], keys
   });
 }
 
+/** 파일마다 import 없이 이름을 함께 쓰는 파일(자기 자신 포함). scopeKey가 없는 언어는 자기 자신뿐이에요. */
+function scopeFiles(lang: InferredLanguage, parsed: Map<string, ParsedFile>): Map<string, string[]> {
+  const keyOf = (f: ParsedFile) => lang.scopeKey?.(f.path, f.syntax) ?? f.path;
+  const byKey = new Map<string, ParsedFile[]>();
+  for (const f of parsed.values()) {
+    const list = byKey.get(keyOf(f));
+    if (list) list.push(f);
+    else byKey.set(keyOf(f), [f]);
+  }
+  return new Map(
+    [...parsed.values()].map((f) => [f.path, byKey.get(keyOf(f))!.filter((x) => f.role === 'test' || x.role !== 'test').map((x) => x.path)]),
+  );
+}
+
+/** 본문 밖 멤버(owner)의 타입 정의: 같은 파일, 그다음 같은 이름 공간의 파일에서 찾아요. 파일 경로 → 타입 이름 → 열쇠. */
+function ownerTypes(parsed: Map<string, ParsedFile>, scopes: Map<string, string[]>): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  for (const path of parsed.keys()) {
+    const types = new Map<string, string>();
+    for (const other of [path, ...scopes.get(path)!]) {
+      const file = parsed.get(other)!;
+      file.syntax.definitions.forEach((d, i) => {
+        const key = file.keys[i];
+        if (d.parent === undefined && TYPE_KINDS.has(d.kind) && key && !types.has(d.name)) types.set(d.name, key);
+      });
+    }
+    out.set(path, types);
+  }
+  return out;
+}
+
+function parentKey(f: ParsedFile, i: number, owners: Map<string, Map<string, string>>): string | null {
+  const d = f.syntax.definitions[i]!;
+  if (d.parent !== undefined) return f.keys[d.parent]!;
+  return d.owner !== undefined ? (owners.get(f.path)!.get(d.owner) ?? null) : null;
+}
+
+/** 파일의 `패키지.이름` 꼴 import: 패키지 이름 → 가져온 파일(저장소 밖이면 빈 목록). */
+function qualifiers(f: ParsedFile, parsed: Map<string, ParsedFile>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { syntax, targets } of f.imports) {
+    if (!syntax.qualified) continue;
+    // 별칭이 없는 저장소 밖 패키지는 경로의 끝 칸(`/v2` 같은 판 번호 칸은 건너뛰어요)을 이름으로 봐요.
+    const written = syntax.spec.split('/').filter((p) => !/^v\d+$/.test(p)).at(-1)!;
+    const name = syntax.qualified.name ?? (targets[0] ? parsed.get(targets[0])!.syntax.namespace : undefined) ?? written;
+    out.set(name, targets);
+  }
+  return out;
+}
+
 /**
- * 파일마다 최상위 이름이 보이는 파일들: 자기 자신, 가져온 파일과 그 파일이 다시 내보내는 파일(이어서),
- * 이름 공간을 함께 쓰는 파일(sharesScope)이 보는 파일.
+ * 파일마다 최상위 이름이 보이는 파일들: 자기 자신과 같은 이름 공간의 파일(scopes), 가져온 파일과 그 파일이 다시
+ * 내보내는 파일(이어서), 이름 공간을 함께 쓰는 파일(sharesScope)이 보는 파일. `패키지.이름` 꼴 import는 넣지 않아요.
  */
-function visibleFiles(parsed: Map<string, ParsedFile>): Map<string, Set<string>> {
+function visibleFiles(parsed: Map<string, ParsedFile>, scopes: Map<string, string[]>): Map<string, Set<string>> {
   const exported = new Map<string, Set<string>>();
   const exportsOf = (path: string): Set<string> => {
     let out = exported.get(path);
@@ -319,14 +399,16 @@ function visibleFiles(parsed: Map<string, ParsedFile>): Map<string, Set<string>>
     out = new Set([path]);
     exported.set(path, out);
     for (const imp of parsed.get(path)?.imports ?? []) {
-      if (imp.syntax.reexport && imp.target !== null) for (const p of exportsOf(imp.target)) out.add(p);
+      if (imp.syntax.reexport) for (const target of imp.targets) for (const p of exportsOf(target)) out.add(p);
     }
     return out;
   };
   const own = (path: string): Set<string> => {
     const out = new Set(exportsOf(path));
+    for (const p of scopes.get(path)!) out.add(p);
     for (const imp of parsed.get(path)!.imports) {
-      if (imp.target !== null && !imp.syntax.sharesScope) for (const p of exportsOf(imp.target)) out.add(p);
+      if (imp.syntax.sharesScope || imp.syntax.qualified) continue;
+      for (const target of imp.targets) for (const p of exportsOf(target)) out.add(p);
     }
     return out;
   };
@@ -334,7 +416,7 @@ function visibleFiles(parsed: Map<string, ParsedFile>): Map<string, Set<string>>
   for (const path of parsed.keys()) result.set(path, own(path));
   for (const f of parsed.values()) {
     for (const imp of f.imports) {
-      if (imp.syntax.sharesScope && imp.target !== null) for (const p of own(imp.target)) result.get(f.path)!.add(p);
+      if (imp.syntax.sharesScope) for (const target of imp.targets) for (const p of own(target)) result.get(f.path)!.add(p);
     }
   }
   return result;
@@ -345,33 +427,50 @@ type Found = { file: ParsedFile; index: number };
 /** 하나뿐이면 그것, 아니면(없거나 여럿) null. 여럿 가운데 하나를 고르지 않아요: 다른 같은 이름일 수 있어서요. */
 const only = (list: Found[]): Found | null => (list.length === 1 ? list[0]! : null);
 
+/** 사용처를 잇는 데 쓰는 그 파일의 이름 찾기 표. */
+interface Lookup {
+  /** 맨 이름이 보이는 파일. */
+  seeing: Set<string>;
+  /** `패키지.이름`의 패키지 이름 → 그 파일들. */
+  packages: Map<string, string[]>;
+  /** 같은 이름 공간의 파일. */
+  scope: string[];
+  parsed: Map<string, ParsedFile>;
+  membersByName: Map<string, Found[]>;
+}
+
 /**
  * 사용처 하나가 가리키는 정의를 이름으로 찾아요.
- * - 이름: 감싸는 타입들의 멤버 → 보이는 파일의 최상위 정의.
+ * - 이름: 감싸는 타입들의 멤버(membersNeedReceiver가 아니면) → 보이는 파일의 최상위 정의.
+ * - `패키지.이름`: 그 패키지 파일의 최상위 정의.
  * - 멤버(`.이름`): 수신자가 타입 이름이면 그 타입의 멤버. 아니면 같은 이름 멤버가 저장소에 하나뿐일 때, 그다음 보이는 파일에 하나뿐일 때.
  */
-function resolve(
-  f: ParsedFile,
-  ref: SyntaxReference,
-  seeing: Set<string>,
-  parsed: Map<string, ParsedFile>,
-  membersByName: Map<string, Found[]>,
-): Found | null {
+function resolve(lang: InferredLanguage, f: ParsedFile, ref: SyntaxReference, lookup: Lookup): Found | null {
+  const { seeing, packages, scope, parsed, membersByName } = lookup;
   const linkable = (x: Found) => x.file.keys[x.index] !== null;
-  const membersOf = (owner: Found, name: string): Found[] =>
-    owner.file.syntax.definitions.flatMap((d, index) => (d.parent === owner.index && d.name === name ? [{ file: owner.file, index }] : [])).filter(linkable);
-  const topLevel = (name: string): Found[] => {
-    const out: Found[] = [];
-    for (const path of seeing) {
+  const membersOf = (owner: Found, name: string): Found[] => {
+    const out: Found[] = owner.file.syntax.definitions.flatMap((d, index) => (d.parent === owner.index && d.name === name ? [{ file: owner.file, index }] : []));
+    const type = owner.file.syntax.definitions[owner.index]!.name;
+    for (const path of new Set([owner.file.path, ...scope])) {
       const file = parsed.get(path)!;
       file.syntax.definitions.forEach((d, index) => {
-        if (d.parent === undefined && d.name === name) out.push({ file, index });
+        if (d.owner === type && d.name === name) out.push({ file, index });
+      });
+    }
+    return out.filter(linkable);
+  };
+  const topLevel = (name: string, paths: Iterable<string> = seeing): Found[] => {
+    const out: Found[] = [];
+    for (const path of paths) {
+      const file = parsed.get(path)!;
+      file.syntax.definitions.forEach((d, index) => {
+        if (d.parent === undefined && d.owner === undefined && d.name === name) out.push({ file, index });
       });
     }
     return out.filter(linkable);
   };
   const bare = (name: string, at: number | undefined): Found | null => {
-    for (let i = at; i !== undefined; i = f.syntax.definitions[i]!.parent) {
+    for (let i = lang.membersNeedReceiver ? undefined : at; i !== undefined; i = f.syntax.definitions[i]!.parent) {
       if (!TYPE_KINDS.has(f.syntax.definitions[i]!.kind)) continue;
       const hit = only(membersOf({ file: f, index: i }, name));
       if (hit) return hit;
@@ -379,8 +478,11 @@ function resolve(
     return only(topLevel(name));
   };
 
-  if (!ref.member) return bare(ref.name, ref.in);
+  // 패키지 이름 자체는 사용처가 아니에요.
+  if (!ref.member) return packages.has(ref.name) ? null : bare(ref.name, ref.in);
   if (ref.member.qualifier !== undefined) {
+    const imported = packages.get(ref.member.qualifier);
+    if (imported) return only(topLevel(ref.name, imported));
     const owner = bare(ref.member.qualifier, ref.in);
     if (owner && TYPE_KINDS.has(owner.file.syntax.definitions[owner.index]!.kind)) {
       const hit = only(membersOf(owner, ref.name));
@@ -388,5 +490,6 @@ function resolve(
     }
   }
   const all = membersByName.get(ref.name) ?? [];
-  return only(all) ?? only(all.filter((x) => seeing.has(x.file.path)));
+  const near = new Set([...seeing, ...[...packages.values()].flat()]);
+  return only(all) ?? only(all.filter((x) => near.has(x.file.path)));
 }
