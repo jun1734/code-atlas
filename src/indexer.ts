@@ -10,6 +10,7 @@ import { GraphStore, type FileChanges, type LanguageCounts } from './graph/store
 import { inferredSource, listRepoFiles, repoView, runInferred } from './inferred/layer.ts';
 import { LANGUAGES, type LanguageSetup } from './languages.ts';
 import { gitRun } from './git.ts';
+import { countSkipped, describeSkipped, type SkippedFiles } from './skipped.ts';
 
 /**
  * 정밀 색인기를 설치되지 않은 것으로 칠 이름(쉼표로 여럿). 예: CODE_ATLAS_DISABLE_INDEXERS=scip-dart
@@ -45,6 +46,8 @@ export interface IndexSummary {
   files: number;
   symbols: number;
   relations: number;
+  /** 지원하지 않는 언어라 색인하지 않은 코드 파일. 없으면 전체 0. */
+  skippedFiles: SkippedFiles;
   /** 언어별 개수와 관계의 정밀/추정 비율. */
   languages: Record<string, LanguageCounts>;
   /** 이번에 그래프에 반영한 파일. 처음 색인이면 모두 added예요. */
@@ -97,7 +100,10 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const worktree = commit ? worktreeFingerprint(root) : null;
   const files = listRepoFiles(info);
   const present = LANGUAGES.filter((l) => l.precise?.applies(info) || (l.inferred && [...files].some((p) => l.inferred!.owns(p))));
-  if (present.length === 0) throw new Error(`색인할 언어를 찾지 못했어요: ${root}`);
+  const skippedFiles = countSkipped(files, (p) => LANGUAGES.some((l) => l.inferred?.owns(p)), repoView(info, files).read);
+  if (present.length === 0) {
+    throw new Error([`색인할 언어를 찾지 못했어요: ${root}`, describeSkipped(skippedFiles)].filter(Boolean).join('\n'));
+  }
 
   // 색인기 산출물은 저장소 밖 임시 폴더에 써서 저장소를 건드리지 않아요.
   const workDir = mkdtempSync(join(tmpdir(), 'code-atlas-'));
@@ -125,7 +131,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
   const store = GraphStore.open(dbPath);
   try {
     const graphStarted = performance.now();
-    const changes = store.applyFacts(facts, { repoRoot: root, commit, worktree, indexedAt: new Date().toISOString() });
+    const changes = store.applyFacts(facts, { repoRoot: root, commit, worktree, indexedAt: new Date().toISOString(), skippedFiles });
     const graphMs = performance.now() - graphStarted;
     return {
       repo: root,
@@ -134,6 +140,7 @@ export async function indexRepo(repoPath: string, dbPath: string, opts: IndexOpt
       adapters,
       fallbacks,
       ...store.counts(),
+      skippedFiles,
       languages: store.languages(),
       changes,
       dbBytes: statSync(dbPath).size,

@@ -13,7 +13,8 @@
     "repo": "/abs/path/to/repo",
     "commit": "9f1c…",
     "indexedAt": "2026-11-19T10:00:00.000Z",
-    "stale": false
+    "stale": false,
+    "skippedFiles": { "total": 3, "byExtension": { ".java": 2, ".kt": 1 } }
   },
   "query": "withTax",
   "status": "found",
@@ -29,6 +30,7 @@
    - `commit`: 색인 기준 커밋. git 저장소가 아니면 `null`.
    - `indexedAt`: 색인한 때(ISO 8601).
    - `stale`: 색인 뒤로 바뀐 것이 있는지. HEAD가 `commit`과 다르거나 작업 트리가 색인할 때와 달라졌으면(`git status --porcelain`에 나오는 파일과 그 내용으로 비교) `true`, 그대로면 `false`, 알 수 없으면(git 저장소가 아님) `null`. `true`면 답을 그대로 믿지 말고 다시 색인해요.
+   - `skippedFiles`: 색인할 때 지원하지 않는 언어라 뺀 코드 파일. `total`은 전체 개수, `byExtension`은 확장자(점 포함, 소문자)별 개수예요. 빠진 파일이 없으면 `{ "total": 0, "byExtension": {} }`이에요. `total`이 0이 아니면 `not_found`나 "사용처 없음"을 그대로 믿지 말고 그 파일들을 문자열 검색으로 확인해요. 무엇을 세는지는 [구조 문서](architecture.md#빠진-파일)에 있어요. `index` 명령의 요약에도 같은 모양으로 나와요. 시험은 `test/skipped-files.test.ts`예요.
    - **봉투는 답을 만든 색인을 말해요.** 보통은 물은 저장소의 색인이에요. 답을 다른 색인으로 만든 질의는 그 색인을 말해요:
      - detect_changes `--head <커밋>`: `commit`은 head 커밋, `indexedAt`은 그 커밋 색인을 만든 때, `stale`은 `false`(커밋 색인은 커밋을 꺼내 색인한 것이라 작업 트리와 상관없이 낡지 않아요). `repo`는 물은 저장소예요.
      - detect_changes(작업 트리): 저장소 색인(낡았으면 먼저 다시 색인한 뒤)의 봉투예요.

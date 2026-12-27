@@ -7,6 +7,7 @@
 import type { Confidence } from './facts.ts';
 import { isStale } from './freshness.ts';
 import type { GraphStore } from './graph/store.ts';
+import type { SkippedFiles } from './skipped.ts';
 
 /** 목록을 자를 때 따로 정하지 않으면 쓰는 개수. */
 export const DEFAULT_LIMIT = 100;
@@ -21,6 +22,8 @@ export interface IndexInfo {
   indexedAt: string;
   /** 색인 뒤에 커밋이 바뀌었거나 작업 트리가 색인할 때와 달라졌으면 true, 그대로면 false, 알 수 없으면 null. */
   stale: boolean | null;
+  /** 색인할 때 지원하지 않는 언어라 뺀 코드 파일. total이 0이 아니면 그 파일들은 답에 들어 있지 않아요. */
+  skippedFiles: SkippedFiles;
   /**
    * 답이 다른 커밋의 색인과 견준 것이면(detect_changes의 바꾸기 전) 그 커밋과 그 색인을 만든 때.
    * 바뀐 것이 없어 그 색인을 쓰지 않았으면 indexedAt은 null. 커밋 색인은 낡지 않아요.
@@ -103,7 +106,7 @@ export function compareText(a: string, b: string): number {
 /** 색인 파일의 기록과 지금 저장소 상태로 봉투를 만들어요. */
 export function indexInfo(store: GraphStore): IndexInfo {
   const meta = store.meta();
-  return { repo: meta.repoRoot, commit: meta.commit, indexedAt: meta.indexedAt, stale: isStale(meta) };
+  return { repo: meta.repoRoot, commit: meta.commit, indexedAt: meta.indexedAt, stale: isStale(meta), skippedFiles: meta.skippedFiles };
 }
 
 /** 몸통에 봉투를 씌워요. `index`가 맨 앞에 와요. info를 주면(질의가 다른 색인으로 답했을 때) 그것이 봉투예요. */
