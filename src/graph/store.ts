@@ -6,8 +6,9 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Confidence, Facts, FileRole, RelationFact, RelationKind, SymbolFact, SymbolKind } from '../facts.ts';
+import type { SkippedFiles } from '../skipped.ts';
 
-const SCHEMA_VERSION = '5';
+const SCHEMA_VERSION = '6';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -66,6 +67,8 @@ export interface IndexMeta {
   /** 색인할 때 작업 트리에서 커밋과 달랐던 파일들의 지문(src/freshness.ts). git 저장소가 아니면 null. */
   worktree: string | null;
   indexedAt: string;
+  /** 지원하지 않는 언어라 색인하지 않은 코드 파일(src/skipped.ts). */
+  skippedFiles: SkippedFiles;
 }
 
 /** 한 번 넣을 때 파일 단위로 무엇이 바뀌었는지. */
@@ -238,6 +241,7 @@ export class GraphStore {
       if (meta.commit) putMeta.run('commit', meta.commit);
       if (meta.worktree) putMeta.run('worktree', meta.worktree);
       putMeta.run('indexedAt', meta.indexedAt);
+      putMeta.run('skippedFiles', JSON.stringify(meta.skippedFiles));
 
       const dropSymbols = db.prepare('DELETE FROM symbols WHERE file_id = ?');
       const dropRelations = db.prepare('DELETE FROM relations WHERE from_file_id = ?');
@@ -332,6 +336,7 @@ export class GraphStore {
       commit: m.get('commit') ?? null,
       worktree: m.get('worktree') ?? null,
       indexedAt: m.get('indexedAt') ?? '',
+      skippedFiles: JSON.parse(m.get('skippedFiles')!) as SkippedFiles,
     };
   }
 

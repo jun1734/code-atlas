@@ -223,7 +223,7 @@ export async function detectChanges(store: GraphStore, opts: DetectChangesOption
 
     // 봉투: 바꾼 뒤의 색인(작업 트리면 저장소 색인, 커밋이면 그 커밋의 색인. 커밋 색인은 낡지 않아요)과 바꾸기 전 커밋의 색인.
     const head: IndexInfo =
-      headCommit === null ? indexInfo(store) : { repo: root, commit: headCommit, indexedAt: after.meta().indexedAt, stale: false };
+      headCommit === null ? indexInfo(store) : { repo: root, commit: headCommit, indexedAt: after.meta().indexedAt, stale: false, skippedFiles: after.meta().skippedFiles };
     opts.describeIndex?.({ ...head, base: { commit: baseCommit, indexedAt: diffs.length > 0 ? before.meta().indexedAt : null } });
 
     return {
